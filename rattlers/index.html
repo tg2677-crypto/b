@@ -489,6 +489,107 @@ details.roster summary{cursor:pointer;color:var(--mute);min-height:34px;display:
 #confirm button{flex:1;min-height:50px;border-radius:12px;font-weight:700;font-size:16px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 #confirm .ok{background:var(--chip-on);color:var(--chip-on-ink);border-color:transparent}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style id="impeccable">
+/* ===== 디자인 다듬기 (Impeccable 기준) =====
+   글꼴 Pretendard · 한글 줄바꿈 · 굵기 단계 정리 · 옆줄 강조 제거 · 카드/버튼 통일 · 누름 반응 · 움직임 줄이기 설정 존중 */
+:root{
+  --r-sm:8px; --r-md:12px; --r-lg:16px;
+  --ease-out:cubic-bezier(.25,1,.5,1);
+  --line:#E2E8E1; --mute:#5A6A60;
+  --shadow-1:0 1px 2px rgba(20,32,26,.05),0 2px 8px rgba(20,32,26,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --line:#20332A; --mute:#9AAC9F; --shadow-1:none; }
+}
+body{
+  font-family:"Pretendard Variable","Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-size:15px; line-height:1.55; letter-spacing:-.01em;
+  word-break:keep-all; overflow-wrap:anywhere;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4,.opp,.vs,.tn,.nm{text-wrap:balance}
+p,.review,.notice,.empty{text-wrap:pretty}
+b,strong{font-weight:700}
+
+/* 굵기: 900 남발 → 800/700 두 단계 */
+header h1,.board .dday,.score,.member .num,.lu-top .t,.cmp-head,.spcard .nm,.pc .nm,.mu-teams span{font-weight:800}
+.kbo .kh,.kbo .kr .o,.oppa .warn,.bdg .bc,.spcard .t,.pc .od,.pc .mv,.fo,.order .no,.bench .bh,.mu-teams b{font-weight:700}
+
+/* 헤더: 얇은 팀색 라인, 버튼은 조용하게 */
+header{border-bottom-width:2px}
+header h1{font-size:19px;letter-spacing:-.02em}
+.icon-btn{border-color:rgba(234,241,236,.22);font-weight:600;transition:background .15s var(--ease-out)}
+.icon-btn:active{background:rgba(255,255,255,.1)}
+
+/* 상단 배너: 헤더와 중복되는 로고·이름·장식 빛 제거 → 한 줄 소개 */
+.hero{background:none;color:var(--mute);padding:14px 2px 0;margin:0;border-radius:0;gap:0}
+.hero::after,.hero .lg,.hero .tn{display:none}
+.hero .tg{color:var(--hero2,#1F5A3A);font-size:12px;letter-spacing:.08em}
+.hero .ds{color:var(--mute);font-size:12px}
+@media (prefers-color-scheme: dark){ .hero .tg{color:var(--amber)} }
+
+/* 섹션 제목 */
+h2{font-size:19px;font-weight:800;letter-spacing:-.02em;margin:32px 2px 12px}
+
+/* 카드: 반경·여백 통일, 옆줄 강조 제거 */
+.card{border-radius:var(--r-lg);padding:16px;margin-bottom:12px;border-color:var(--line);box-shadow:var(--shadow-1)}
+.game,.game.win,.game.loss,.game.draw{border-left:1px solid var(--line)}
+.date{font-size:13px}
+.opp{font-size:18px;font-weight:700;letter-spacing:-.02em}
+.score{font-size:26px;letter-spacing:0}
+.badge{border-radius:var(--r-sm);font-size:12px;padding:3px 9px}
+
+/* 다음 경기 전광판 */
+.board{border-radius:var(--r-lg);padding:20px;margin-top:14px}
+.board .dday{font-size:56px;letter-spacing:-.04em}
+.board .tag{font-size:12px;letter-spacing:.04em;color:#93AD9D}
+.board .vs{font-size:22px;letter-spacing:-.02em}
+.board .meta{font-size:14px;line-height:1.6}
+/* 지도 링크: 알약 테두리 → 밑줄 글자 링크 */
+.maplinks{gap:12px;margin-left:8px}
+.maplinks a{border:0;padding:0;border-radius:0;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;font-weight:600;opacity:1}
+.callinks button,.callinks a{border-radius:var(--r-sm);padding:7px 12px;font-weight:600}
+.board .go{border-radius:var(--r-md);font-weight:700}
+
+/* 버튼 공통: 반경 통일 + 누름 반응 */
+.seg button,.more,.sharebtn,.who-ok,.rsvp,.pred .pr-save,#confirm button,#calsheet button,#calsheet .calgo,.error button{border-radius:var(--r-md)}
+.seg button{font-weight:600;transition:background .15s var(--ease-out),color .15s var(--ease-out)}
+.seg button[aria-pressed=true]{font-weight:700}
+.more{font-weight:600;border-color:var(--line)}
+button,.chip,.member,.order{transition:transform .12s var(--ease-out),background-color .15s var(--ease-out)}
+button:active,.chip:active,.member:active{transform:scale(.98)}
+
+/* 참석 요약 칩: 테두리 알약 → 색 점 + 숫자 */
+.sum{gap:14px}
+.sum span{border:0;padding:0;border-radius:0;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.sum span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line)}
+.sum .y::before{background:var(--win)}
+.sum .n::before{background:var(--loss)}
+.who-input,.who-select,.search{border-radius:var(--r-md)}
+
+/* 팀원 목록: 카드 나열 → 한 묶음 목록 */
+.member{border-radius:0;margin:0;border-width:0 0 1px;box-shadow:none;padding:14px 4px;background:transparent}
+.member .num{font-size:20px;color:var(--mute);width:36px}
+.member .nm{font-size:16px}
+.order{border-radius:var(--r-md)}
+
+/* 하단 탭: 위쪽 굵은 막대 → 아이콘 뒤 은은한 표시 */
+nav{background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);border-top-color:var(--line)}
+nav button{border-top:0;font-weight:500;letter-spacing:-.01em}
+nav button svg{padding:3px 14px;box-sizing:content-box;border-radius:999px;transition:background .2s var(--ease-out)}
+nav button[aria-current="page"]{font-weight:700;color:var(--ink)}
+nav button[aria-current="page"] svg{background:color-mix(in srgb,var(--chip-on) 16%,transparent);color:var(--chip-on)}
+
+/* 표 */
+table.st th{font-weight:600}
+.tw{border-radius:var(--r-md)}
+
+/* 움직임 줄이기 설정 존중 */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+</style>
 </head>
 <body>
 
@@ -706,7 +807,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v67 · AI 감독 수비 배치를 출전 경험·수비 점수로만';
+const BUILD = 'v68 · 디자인 다듬기 (Pretendard·정리된 카드·탭)';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
