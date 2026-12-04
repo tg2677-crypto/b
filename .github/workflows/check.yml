@@ -1,0 +1,20 @@
+name: 페이지 자동 점검
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore: ['*/calendar.ics']
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: 문법·형식·공통 코드 점검
+        run: node scripts/check.mjs
+      - name: Playwright 설치
+        run: npm i --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
+      - name: 화면 점검 (샘플 데이터로 탭 전부 열기)
+        run: node scripts/smoke.mjs
