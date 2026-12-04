@@ -16,7 +16,7 @@
 
 팀 폴더마다 있는 것: `index.html`(페이지 전체), `manifest.webmanifest`·`sw.js`·아이콘(홈 화면 설치), `og.png`(카톡 미리보기), `calendar.ics`(캘린더 구독, 자동 생성).
 
-- 루트의 `charis.html`, `Garak.html` 등은 예전 주소용 사본이라 팀 폴더 `index.html`과 같아야 합니다.
+- 루트의 `charis.html`, `Garak.html`, `rattlers.html`, `obp.html`은 예전 주소로 들어온 사람을 팀 폴더로 보내는 이동 페이지입니다(카톡 미리보기용 태그 포함).
 - `gharak/`, `caris/`, `gharak.html`, `caris.html`은 예전 주소를 새 주소로 넘기는 이동 페이지입니다. 덮어쓰지 마세요.
 
 ## 데이터 (구글 시트 + Apps Script)
@@ -28,16 +28,28 @@
 
 ## 코드 고치는 법
 
-1. 카리스·가락불스·래틀러스 세 팀은 `CONFIG` 블록과 머리말(팀 이름·주소)만 다르고 나머지 코드는 같습니다. 기능이나 디자인을 고치면 세 파일에 똑같이 적용합니다. OBP는 고치지 않습니다.
-2. `const BUILD = '...'` 버전을 올립니다. 휴대폰이 새로고침할 때 이 값이 바뀌었으면 새 페이지를 받습니다.
-3. 팀 폴더 `index.html`을 루트 사본(`charis.html` 등)에 복사합니다.
-4. 점검을 돌립니다.
+카리스·가락불스·래틀러스 세 팀 페이지는 **원본 하나에서 자동으로 만들어집니다.** 팀 폴더의 `index.html`을 직접 고치지 마세요.
+
+| 고칠 것 | 파일 |
+|---|---|
+| 기능·디자인 (세 팀 공통) | `src/page.html` |
+| 팀 이름·시트 ID·로고·날씨 위치·Apps Script 주소 | `src/teams/<폴더>.config.js` |
+| 팀 목록 (팀 추가) | `src/teams.json` |
+
+1. 위 원본을 고치고, 기능을 바꿨으면 `src/page.html`의 `const BUILD = '...'` 버전을 올립니다. 휴대폰이 새로고침할 때 이 값이 바뀌었으면 새 페이지를 받습니다.
+2. 페이지를 만듭니다: `node scripts/build-pages.mjs` → `charis/`, `Garak/`, `rattlers/`의 `index.html`이 새로 써집니다.
+3. 점검을 돌립니다.
    ```sh
+   node scripts/build-pages.mjs --check                         # 만든 페이지가 원본과 일치하는지
    node scripts/check.mjs                                       # 문법·형식·세 팀 공통 코드 일치
    npm i --no-save playwright && node scripts/smoke.mjs         # 샘플 데이터로 탭 전부 열어 오류 확인
    ```
-   PR을 올리면 GitHub Actions가 같은 점검을 자동으로 돌립니다(`.github/workflows/check.yml`).
-5. 캘린더 봇이 `main`에 3시간마다 커밋하므로 push 전에 `git pull` 합니다.
+   PR을 올리면 GitHub Actions가 같은 점검을 자동으로 돌립니다(`.github/workflows/check.yml`). 2번을 빼먹으면 여기서 실패합니다.
+4. 캘린더 봇이 `main`에 3시간마다 커밋하므로 push 전에 `git pull` 합니다.
+
+**OBP(`obp/index.html`)는 원본에서 만들지 않는 고정 파일입니다.** 2026-12부터 업데이트하지 않으므로 공통 기능을 바꿔도 OBP에는 들어가지 않습니다.
+
+**팀 추가:** 팀 폴더를 만들고(manifest·sw.js·아이콘·og.png는 기존 팀 것을 복사해 이름만 바꿈), `src/teams/<폴더>.config.js`를 기존 팀 것으로 복사해 고친 뒤 `src/teams.json`에 한 줄 추가, `node scripts/build-pages.mjs`. 캘린더를 쓰려면 `scripts/build-calendars.mjs`의 TEAMS에도 추가합니다.
 
 ## 자동 작업
 

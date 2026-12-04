@@ -126,7 +126,7 @@ components:
 
 # Design System: 사회인 야구팀 페이지
 
-> 현재 배포된 v70 코드(네 팀 `*/index.html`)에서 뽑았습니다. 기본 색은 첫 `<style>`의 `:root`, Impeccable 다듬기 값은 `</head>` 앞 `<style id="impeccable">` 블록에 있습니다. 두 곳이 다르면 뒤쪽(impeccable 블록) 값이 실제 화면 값이며, 위 토큰은 그 값을 적었습니다.
+> 현재 배포된 v70 코드(팀 페이지, 지금은 원본 `src/page.html`)에서 뽑았습니다. 기본 색은 첫 `<style>`의 `:root`, Impeccable 다듬기 값은 `</head>` 앞 `<style id="impeccable">` 블록에 있습니다. 두 곳이 다르면 뒤쪽(impeccable 블록) 값이 실제 화면 값이며, 위 토큰은 그 값을 적었습니다.
 
 ## Overview
 
@@ -273,7 +273,7 @@ three.js 장면: 관중석, 3D 전광판, 중계 망원 카메라, 좌우 드래
 ## Do's and Don'ts
 
 ### Do:
-- **Do** 스타일 수정은 네 팀 파일의 `<style id="impeccable">` 블록에 똑같이 넣습니다.
+- **Do** 스타일 수정은 `src/page.html`의 `<style id="impeccable">` 블록에 넣고 `node scripts/build-pages.mjs`로 세 팀에 반영합니다(OBP는 고정).
 - **Do** 새 색이 필요하면 먼저 기존 변수(`--chip-on`, `--board`, `--amber`, `--win/--loss/--draw`)로 풀어 봅니다.
 - **Do** 반경은 `--r-sm`(8) / `--r-md`(12) / `--r-lg`(16)만 씁니다.
 - **Do** 숫자에는 `tabular-nums`, 움직임에는 `--ease-out`을 쓰고 `prefers-reduced-motion`을 존중합니다.

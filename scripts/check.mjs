@@ -2,7 +2,7 @@
 // 1) 각 팀 페이지·update.html·sw.js 자바스크립트 문법
 // 2) manifest.webmanifest JSON 형식
 // 3) 공통 코드를 쓰는 세 팀(카리스·가락불스·래틀러스)이 설정(CONFIG·머리말) 말고는 똑같은지
-// 4) 루트 사본(charis.html 등)이 팀 폴더 index.html과 같은지
+// 4) 루트 charis.html 등이 사본이라면 팀 폴더 index.html과 같은지 (지금은 이동 페이지라 건너뜀)
 // OBP는 2026-12 기준 업데이트를 멈춘 팀이라 1·2·4번만 봐요.
 import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
