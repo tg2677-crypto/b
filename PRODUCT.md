@@ -24,7 +24,7 @@ web
 
 ## Operating Context
 
-- 배포: GitHub Pages (https://tg2677-crypto.github.io/b/), 팀별 폴더 `Garak/`, `charis/`, `rattlers/`, `obp/` + 같은 내용의 `*.html` 복사본. `gharak/`, `caris/`는 리다이렉트.
+- 배포: GitHub Pages (https://tg2677-crypto.github.io/b/), 팀별 폴더 `Garak/`, `charis/`, `rattlers/`, `obp/`. 루트 `*.html`과 `gharak/`, `caris/`는 이동 페이지.
 - 데이터: 팀별 구글 시트 + Apps Script 웹앱(참석·MVP·예측 저장).
 - 기록 동기화: 래틀러스·가락불스 자동(매일 6시), 카리스(유니크플레이)·OBP(대경볼파크) 수동.
 - 캘린더: 팀별 `calendar.ics` 구독 피드를 GitHub Actions가 3시간마다 생성.
@@ -32,8 +32,8 @@ web
 
 ## Capabilities and Constraints
 
-- 네 팀 HTML은 `CONFIG` 블록만 다르고 코드가 같습니다. 기능·디자인 수정은 네 파일 모두에 똑같이 적용하고 `BUILD` 버전을 올립니다.
-- 빌드 도구 없는 단일 HTML 파일(인라인 CSS·JS). 외부 의존은 글꼴(Pretendard CDN)과 다시보기 3D의 three.js(jsDelivr, 실패 시 unpkg → 2D)뿐입니다.
+- 카리스·가락불스·래틀러스 페이지는 `src/page.html`(공통) + `src/teams/<폴더>.config.js`(팀 설정)에서 `scripts/build-pages.mjs`로 만듭니다. 기능·디자인은 `src/page.html`만 고치고 `BUILD` 버전을 올립니다. OBP(`obp/index.html`)는 고정 파일로 업데이트하지 않습니다(2026-12 결정). 자세한 절차는 README.md.
+- 결과물은 팀마다 단일 HTML 파일(인라인 CSS·JS). 빌드는 템플릿 치환뿐이라 의존 패키지가 없습니다. 외부 의존은 글꼴(Pretendard CDN)과 다시보기 3D의 three.js(jsDelivr, 실패 시 unpkg → 2D)뿐입니다.
 - 라이트/다크는 기기 설정(`prefers-color-scheme`)을 그대로 따릅니다. 별도 토글은 없습니다.
 - 시트 import는 탭 전체를 덮어씁니다. 팀원 탭, 일정 후기·사진은 사용자가 관리하므로 보존합니다.
 - OBP는 현재 수준 유지(추가 자동화 중단, 2026-11-26 결정).
