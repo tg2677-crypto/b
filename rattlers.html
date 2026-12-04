@@ -12,9 +12,6 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⚾%3C/text%3E%3C/svg%3E">
 <title>래틀러스</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
   --crest:#C8262F; --hero2:#1F5A3A;
@@ -589,6 +586,10 @@ table.st th{font-weight:600}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+/* v69 접근성: 지도 링크를 손가락 크기로, 승리확률 표 색 대비 */
+.maplinks a{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px}
+table.wpt td.up{color:var(--win)}
+table.wpt td.dn{color:var(--loss)}
 </style>
 </head>
 <body>
@@ -807,7 +808,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v68 · 디자인 다듬기 (Pretendard·정리된 카드·탭)';
+const BUILD = 'v69 · 글꼴 정리·누르기 쉽게 (지도 링크·키보드)';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
@@ -1082,8 +1083,8 @@ function wpHtml(g){
   const svg = `<svg viewBox="0 0 ${w} ${h + 18}" class="wp"><rect x="10" y="10" width="${w - 20}" height="${(h - 20) / 2}" fill="rgba(31,122,77,.08)"/><rect x="10" y="${h / 2}" width="${w - 20}" height="${(h - 20) / 2}" fill="rgba(179,65,46,.08)"/>
     <line x1="10" x2="${w - 10}" y1="${y(.5)}" y2="${y(.5)}" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 3"/><path d="${area}" fill="#1F7A4D" fill-opacity=".12"/><path d="${path}" fill="none" stroke="#1F7A4D" stroke-width="2.5"/>
     ${pts.map((q, i) => `<circle cx="${x(i)}" cy="${y(q.p)}" r="${i === bi ? 5.5 : 2.5}" fill="${i === bi ? '#F5B82E' : '#1F7A4D'}"/>`).join('')}
-    <text x="12" y="20" font-size="10" fill="currentColor" opacity=".6">${esc(CONFIG.TEAM_NAME)} 100%</text><text x="12" y="${h - 4}" font-size="10" fill="currentColor" opacity=".6">0%</text>
-    ${pts.map((q, i) => i && (i % 2 === 0 || pts.length < 9) ? `<text x="${x(i)}" y="${h + 14}" font-size="9" text-anchor="middle" fill="currentColor" opacity=".6">${q.lab.replace('회', '')}</text>` : '').join('')}</svg>`;
+    <text x="12" y="20" font-size="11" fill="currentColor" opacity=".75">${esc(CONFIG.TEAM_NAME)} 100%</text><text x="12" y="${h - 4}" font-size="11" fill="currentColor" opacity=".75">0%</text>
+    ${pts.map((q, i) => i && (i % 2 === 0 || pts.length < 9) ? `<text x="${x(i)}" y="${h + 14}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".75">${q.lab.replace('회', '')}</text>` : '').join('')}</svg>`;
   const pa = byDate('pa', key);
   const bigPA = big ? pa.filter(r => N(r['이닝']) === big.i && ((big.who === 'us') === (!r['팀'] || r['팀'] === CONFIG.TEAM_NAME))) : [];
   const pct = v => Math.round(v * 100) + '%';
@@ -1237,7 +1238,7 @@ function loadThree(){
 }
 function p3Label(text, color){
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 256; c.height = 64;
-  x.font = 'bold 34px "Noto Sans KR",sans-serif'; x.textAlign = 'center'; x.lineWidth = 7; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 128, 44); x.fillStyle = color || '#fff'; x.fillText(text, 128, 44);
+  x.font = 'bold 34px "Pretendard Variable","Pretendard","Noto Sans KR",sans-serif'; x.textAlign = 'center'; x.lineWidth = 7; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(text, 128, 44); x.fillStyle = color || '#fff'; x.fillText(text, 128, 44);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.set(4, 1, 1); sp.renderOrder = 10; return sp;
 }
 function p3Person(color, name){
@@ -1534,7 +1535,7 @@ async function makeSeasonCard(){
   const R = seasonReport(); if(!R) return null;
   try{ await document.fonts.ready; }catch(e){}
   const W = 1080, rows = Math.ceil(R.kings.length / 2), ny = Object.keys(R.byY).length, H = 900 + rows * 120 + 60 + 300 + 160 + ny * 46, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Noto Sans KR","Apple SD Gothic Neo",sans-serif`;
+  const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Pretendard Variable","Pretendard","Noto Sans KR","Apple SD Gothic Neo",sans-serif`;
   const grd = x.createLinearGradient(0, 0, W, H); grd.addColorStop(0, '#0b0b1a'); grd.addColorStop(.6, '#1a1440'); grd.addColorStop(1, '#3a2a10'); x.fillStyle = grd; x.fillRect(0, 0, W, H);
   x.fillStyle = '#F5B82E'; x.fillRect(0, 0, W, 14);
   const logo = await loadImg(CONFIG.LOGO); if(logo){ x.save(); x.beginPath(); x.arc(150, 170, 90, 0, Math.PI * 2); x.clip(); x.drawImage(logo, 60, 80, 180, 180); x.restore(); }
@@ -1881,7 +1882,7 @@ async function makeShareCard(key){
     .sort((a, b) => (b.h * 3 + b.rbi * 2 + b.r + b.sb) - (a.h * 3 + a.rbi * 2 + a.r + a.sb)).filter(b => b.h || b.rbi || b.r).slice(0, 4);
   const pits = byDate('boxPit', key).filter(p => usRow(p) && p['이름'] && !/합계|^계$|TOTAL/i.test(p['이름']));
   const W = 1080, H = 1350 + bats.length * 44 + Math.min(pits.length, 2) * 44 + 60, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Noto Sans KR","Apple SD Gothic Neo",sans-serif`;
+  const x = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Pretendard Variable","Pretendard","Noto Sans KR","Apple SD Gothic Neo",sans-serif`;
   const grd = x.createLinearGradient(0, 0, W, H); grd.addColorStop(0, '#06110b'); grd.addColorStop(.55, '#0E2418'); grd.addColorStop(1, '#1F5A3A');
   x.fillStyle = grd; x.fillRect(0, 0, W, H);
   x.fillStyle = '#C8262F'; x.fillRect(0, 0, W, 14);
@@ -1923,7 +1924,7 @@ async function makeOppCard(key){
   const rec = (state.data.oppRecent || []).filter(r => normT(r['상대팀']) === normT(opp));
   const games = rec.filter(r => r['구분'] === '경기'), pts = rec.filter(r => r['구분'] === '포인트').map(r => String(r['c1'] || '')).filter(Boolean).slice(0, 8);
   try{ await document.fonts.ready; }catch(e){}
-  const W = 1080, c = document.createElement('canvas'), x = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Noto Sans KR","Apple SD Gothic Neo",sans-serif`;
+  const W = 1080, c = document.createElement('canvas'), x = c.getContext('2d'), F = (w, s) => `${w} ${s}px "Pretendard Variable","Pretendard","Noto Sans KR","Apple SD Gothic Neo",sans-serif`;
   // 줄바꿈 계산
   const wrap = (txt, font, maxW) => { x.font = font; const out = []; let line = ''; for(const ch of txt){ if(x.measureText(line + ch).width > maxW && line){ out.push(line); line = ch; } else line += ch; } if(line) out.push(line); return out; };
   const ptLines = pts.map(p => wrap(p, F(500, 28), W - 160));
@@ -2868,7 +2869,7 @@ function membersList(){
   }).join('');
 }
 function viewMembers(){
-  return `<input class="search" id="search" type="search" placeholder="이름·포지션 검색" value="${esc(state.query)}" autocomplete="off">
+  return `<input class="search" id="search" type="search" placeholder="이름·포지션 검색" aria-label="이름·포지션 검색" value="${esc(state.query)}" autocomplete="off">
     <div id="mlist">${membersList()}</div>`;
 }
 
@@ -3001,6 +3002,23 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape'){ document.getElementById('lightbox').classList.remove('on'); closeConfirm(); closePlayer(); closeBigField(); pbClose(); }
   if(e.key === 'Enter' && e.target.id === 'pwin'){ const v = e.target.value; closeConfirm(); bdCheckPw(v); }
   else if(e.key === 'Enter' && e.target.classList && e.target.classList.contains('who-input')) setMe(e.target.value);
+});
+// 키보드·화면 읽기: 버튼이 아닌 누름 요소(data-act)도 Tab으로 가서 Enter·스페이스로 누를 수 있게
+const A11Y_SKIP = /^(fbig-bg|pd-bg|close-photo)$/;
+let a11yQueued = false;
+function a11yActs(){
+  a11yQueued = false;
+  document.querySelectorAll('[data-act]:not(button,a,input,select,textarea,[tabindex])').forEach(el => {
+    if(A11Y_SKIP.test(el.dataset.act)) return;
+    if(el.tagName !== 'TH') el.setAttribute('role', 'button');
+    el.tabIndex = 0;
+  });
+}
+new MutationObserver(() => { if(!a11yQueued){ a11yQueued = true; queueMicrotask(a11yActs); } }).observe(document.body, { childList: true, subtree: true });
+a11yActs();
+document.addEventListener('keydown', e => {
+  const el = e.target;
+  if((e.key === 'Enter' || e.key === ' ') && el.matches && el.matches('[data-act][tabindex]:not(button,a,input,select,textarea)')){ e.preventDefault(); el.click(); }
 });
 // 앱으로 돌아왔을 때 1분 이상 지났으면 자동으로 최신 내용 불러오기
 document.addEventListener('visibilitychange', () => {
