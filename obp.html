@@ -10,7 +10,20 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="OBP브라더스">
 <meta name="format-detection" content="telephone=no">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⚾%3C/text%3E%3C/svg%3E">
+<meta name="description" content="OBP브라더스 다음 경기 일정·참석 응답·라인업·경기 기록을 한 곳에서 확인하세요.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OBP브라더스">
+<meta property="og:title" content="OBP브라더스 ⚾ 팀 페이지">
+<meta property="og:description" content="OBP브라더스 다음 경기 일정·참석 응답·라인업·경기 기록을 한 곳에서 확인하세요.">
+<meta property="og:url" content="https://tg2677-crypto.github.io/b/obp/">
+<meta property="og:image" content="https://tg2677-crypto.github.io/b/obp/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="https://tg2677-crypto.github.io/b/obp/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="https://tg2677-crypto.github.io/b/obp/icon-192.png">
+<link rel="apple-touch-icon" href="https://tg2677-crypto.github.io/b/obp/apple-touch-icon.png">
 <title>OBP브라더스</title>
 <style>
 :root{
@@ -590,6 +603,15 @@ table.st th{font-weight:600}
 .maplinks a{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px}
 table.wpt td.up{color:var(--win)}
 table.wpt td.dn{color:var(--loss)}
+/* v71 홈 화면 설치 안내 */
+#installBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));width:calc(100% - 24px);max-width:560px;display:none;align-items:center;gap:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg,16px);box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px 10px 10px 12px;z-index:14;font-size:14px;line-height:1.4}
+#installBar.on{display:flex}
+#installBar img{width:36px;height:36px;border-radius:8px;flex:none}
+#installBar .ib-t{flex:1;min-width:0;word-break:keep-all}
+#installBar .ib-t b{display:block;font-size:15px}
+#installBar button{min-height:36px;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}
+#installBar .ib-go{background:var(--chip-on);color:var(--chip-on-ink);padding:0 14px}
+#installBar .ib-x{background:transparent;color:var(--mute);width:36px;font-size:18px}
 </style>
 </head>
 <body>
@@ -808,7 +830,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v70 · 다시보기 3D 새 단장 (선수 동작·투구·중계 카메라·관중석)';
+const BUILD = 'v71 · 카톡 링크 미리보기, 홈 화면에 앱처럼 설치';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
@@ -3216,6 +3238,54 @@ document.addEventListener('visibilitychange', () => {
 })();
 render();
 load();
+
+// 홈 화면에 앱처럼 설치 (v71): 서비스워커 등록 + 설치 안내 띄우기
+(function(){
+  const man = document.querySelector('link[rel="manifest"]');
+  if(!man) return;
+  const base = new URL('.', man.href).href;
+  if('serviceWorker' in navigator && location.protocol === 'https:'){
+    window.addEventListener('load', () => navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch(() => {}));
+  }
+  const KEY = 'team-install-hide-' + CONFIG.SHEET_ID;
+  const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  let hidden = false; try{ hidden = !!localStorage.getItem(KEY); }catch(e){}
+  if(standalone || hidden) return;
+  const ua = navigator.userAgent;
+  const inKakao = /KAKAOTALK/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), isAndroid = /Android/i.test(ua);
+  let deferred = null;
+  const bar = document.createElement('div'); bar.id = 'installBar'; bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-label', '홈 화면에 추가');
+  document.body.appendChild(bar);
+  const hide = (remember) => { bar.classList.remove('on'); if(remember){ try{ localStorage.setItem(KEY, '1'); }catch(e){} } };
+  function show(title, sub, goLabel, onGo){
+    bar.innerHTML = `<img src="${base}icon-192.png" alt=""><div class="ib-t"><b>${esc(title)}</b>${esc(sub)}</div>` +
+      (goLabel ? `<button type="button" class="ib-go">${esc(goLabel)}</button>` : '') + `<button type="button" class="ib-x" aria-label="닫기">✕</button>`;
+    if(goLabel) bar.querySelector('.ib-go').onclick = onGo;
+    bar.querySelector('.ib-x').onclick = () => hide(true);
+    bar.classList.add('on');
+  }
+  const title = `${CONFIG.TEAM_NAME} 앱으로 설치`;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferred = e;
+    setTimeout(() => show(title, '홈 화면 아이콘으로 바로 열려요', '설치', async () => {
+      const p = deferred; deferred = null; hide(false);
+      if(!p) return;
+      p.prompt();
+      try{ const r = await p.userChoice; if(r && r.outcome === 'accepted') hide(true); }catch(e){}
+    }), 2500);
+  });
+  window.addEventListener('appinstalled', () => { hide(true); toast('홈 화면에 설치했어요'); });
+  setTimeout(() => {
+    if(bar.classList.contains('on') || deferred) return;
+    if(inKakao && isAndroid){
+      show(title, '카톡 안에서는 설치가 안 돼요. 크롬에서 열어 설치하세요', '크롬으로', () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(base); });
+    }else if(inKakao && isIOS){
+      show(title, '오른쪽 아래 ⋯ → 다른 브라우저로 열기 → Safari에서 공유 버튼 → 홈 화면에 추가', '', null);
+    }else if(isIOS){
+      show(title, '아래 공유 버튼(□↑) → "홈 화면에 추가"를 누르세요', '', null);
+    }
+  }, 4000);
+})();
 </script>
 </body>
 </html>
