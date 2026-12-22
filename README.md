@@ -54,6 +54,7 @@
 ## 자동 작업
 
 - `calendars.yml`: 3시간마다 시트 "일정" 탭으로 팀별 `calendar.ics`를 만들어 커밋합니다(`scripts/build-calendars.mjs`).
+- 같은 `calendars.yml`이 시즌 기록도 `<팀폴더>/seasons/<연도>.json`에 보관합니다(`scripts/archive-seasons.mjs`). 새 시즌 기록이 시트를 덮어써도 페이지는 이 파일로 지난 시즌을 보여 줍니다. 지난 시즌 파일은 지우지 마세요. OBP는 보관하지 않습니다.
 - `check.yml`: PR과 `main` push마다 위 점검을 돌립니다.
 - 시트 쪽 자동 동기화(가락불스·래틀러스)는 Apps Script 시간 트리거(`setupAutoSync`)로 돌아갑니다.
 - 시트 주간 백업: [apps-script/Backup.gs](apps-script/Backup.gs)를 팀 시트마다 설치하면 매주 월요일 새벽 드라이브 "야구팀 시트 백업" 폴더에 사본이 쌓입니다(최근 12주 보관).

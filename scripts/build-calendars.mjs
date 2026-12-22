@@ -1,6 +1,7 @@
 // 팀별 구글 시트 "일정" 탭 → 구독용 캘린더 파일(팀폴더/calendar.ics) 생성
 // GitHub Actions(.github/workflows/calendars.yml)가 3시간마다 실행해요.
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { clean, loadTab, parseDate } from './sheet.mjs';
 
 const TEAMS = [
   { dir: 'charis',   name: '카리스',     sheet: '1dAe6YaJHM7gcgrobXn9Hzi-9ki4nqmmfSMf0aMYm2dc' },
@@ -10,32 +11,6 @@ const TEAMS = [
 ];
 const PAGE = 'https://tg2677-crypto.github.io/b/';
 
-const clean = s => String(s ?? '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
-function cellText(c){
-  if(!c) return '';
-  if(c.f != null && c.f !== '') return String(c.f);
-  if(c.v == null) return '';
-  const m = String(c.v).match(/^Date\((\d+),(\d+),(\d+)/);
-  if(m) return `${m[1]}-${String(+m[2] + 1).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
-  return String(c.v);
-}
-async function loadSchedule(sheet){
-  const url = `https://docs.google.com/spreadsheets/d/${sheet}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent('일정')}`;
-  const txt = await (await fetch(url)).text();
-  const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
-  if(j.status !== 'ok') throw new Error('sheet error');
-  let heads = j.table.cols.map(c => clean(c.label));
-  let rows = j.table.rows.map(r => (r.c || []).map(c => clean(cellText(c))));
-  if(heads.every(h => !h)){ heads = rows[0] || []; rows = rows.slice(1); }
-  return rows.filter(r => r.some(Boolean)).map(r => Object.fromEntries(heads.map((h, i) => [h, r[i] || ''])));
-}
-function parseDate(s){
-  let m = String(s || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
-  if(m) return [+m[1], +m[2], +m[3]];
-  m = String(s || '').match(/(\d{1,2})\s*[\/.\-월]\s*(\d{1,2})/);
-  if(m) return [new Date().getFullYear(), +m[1], +m[2]];
-  return null;
-}
 const pad = n => String(n).padStart(2, '0');
 const utc = d => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
 const ymd = d => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
@@ -84,7 +59,7 @@ function buildIcs(team, games){
 let failed = 0;
 for(const team of TEAMS){
   try{
-    const games = await loadSchedule(team.sheet);
+    const games = await loadTab(team.sheet, '일정');
     const ics = buildIcs(team, games), out = `${team.dir}/calendar.ics`;
     const old = existsSync(out) ? readFileSync(out, 'utf8') : '';
     if(old !== ics) writeFileSync(out, ics);

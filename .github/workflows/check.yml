@@ -3,7 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths-ignore: ['*/calendar.ics']
+    paths-ignore: ['*/calendar.ics', '*/seasons/*.json']
   workflow_dispatch:
 jobs:
   check:
