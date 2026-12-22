@@ -939,7 +939,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v77 · 선수별 시즌 목표와 달성률';
+const BUILD = 'v78 · 새해에 지난 시즌 기록이 새 연도로 보이던 문제 수정';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
@@ -1119,7 +1119,14 @@ function allYears(){
   ['boxBat', 'boxPit', 'innings'].forEach(k => (rec[k] || []).forEach(r => { const y = yrOf(r['날짜']); if(y) ys.add(y); }));
   return [...ys].sort().reverse();
 }
-function defYear(){ const t = new Date().getFullYear(), ys = allYears(); return String(ys.find(y => +y <= t) || ys[0] || t); }
+// 기본 연도 = 실제 기록이 있는 마지막 연도. 새해 일정만 올라왔다고 지난 시즌 기록(연도 칸 없음)이 새 연도로 넘어가지 않게요
+function defYear(){
+  const t = new Date().getFullYear(), rec = state.data.rec || {}, ys = allYears(), has = new Set();
+  gamesOf().forEach(g => { if(actualScore(g)) has.add(String(g._d.getFullYear())); });
+  SEASONAL.forEach(k => (rec[k] || []).forEach(r => has.add(yrOf(r['연도']))));
+  ['boxBat', 'boxPit', 'innings'].forEach(k => (rec[k] || []).forEach(r => has.add(yrOf(r['날짜']))));
+  return String(ys.find(y => +y <= t && has.has(y)) || ys.find(y => +y <= t) || ys[0] || t);
+}
 function curYear(){ return state.tab === 'record' && state.year ? state.year : defYear(); }
 const recOf = k => {
   const rows = (state.data.rec && state.data.rec[k]) || [];
@@ -1755,6 +1762,7 @@ const PCT = new Set(['타율','출루율','장타율','OPS','승률','ERA','WHIP
 const fmtStat = (c, v) => { const s = String(v ?? ''); if(s === '') return ''; const x = parseFloat(s); if(isNaN(x)) return esc(s); if(['타율','출루율','장타율','OPS'].includes(c)) return x.toFixed(3).replace(/^0\./,'.'); if(['ERA','WHIP'].includes(c)) return x.toFixed(2); if(c === '승률') return x.toFixed(2); return esc(s); };
 function statTable(kind){
   const rows = recOf(kind === 'bat' ? 'seasonBat' : 'seasonPit');
+  if(!rows.length && +curYear() > +defYear()) return `<div class="empty">${curYear()}년 첫 경기 기록이 올라오면 여기에 나와요.</div>`;
   if(!rows.length) return `<div class="empty">${curYear()}년 ${kind === 'bat' ? '타자' : '투수'} 기록이 아직 없어요.<br><span style="font-size:12px">시트의 “${kind === 'bat' ? CONFIG.REC_TABS.seasonBat : CONFIG.REC_TABS.seasonPit}” 탭에 <b>연도</b> 열을 만들고 해당 연도 기록을 넣어 주세요.</span></div>`;
   const all = Object.keys(rows[0]).filter(c => c && c !== '소속구분' && c !== '연도');
   const sortCol = state.recSort[kind] || (kind === 'bat' ? (all.includes('OPS') ? 'OPS' : all[1]) : (all.includes('ERA') ? 'ERA' : all[1]));
@@ -2432,9 +2440,8 @@ function goalsOf(name, y){
   String(r ? r['목표'] : '').split(',').forEach(s => { const [k, v] = s.split('=').map(x => x.trim()); if(GOAL_DEFS[k] && +v > 0) out.push([k, +v]); });
   return out;
 }
-// 연도가 안 적힌 시즌 기록은 "점수가 나온 마지막 경기의 연도" 것으로 봐요. 새해 일정만 올라온 때 작년 기록이 새 목표의 달성률로 잡히지 않게요
 function goalStat(name, k, y){
-  const d = GOAL_DEFS[k], played = gamesOf().filter(g => actualScore(g)).map(g => g._d.getFullYear()), last = played.length ? String(Math.max(...played)) : defYear();
+  const d = GOAL_DEFS[k], last = defYear();
   const r = ((state.data.rec || {})[d.k] || []).find(x => x['이름'] === name && (yrOf(x['연도']) || last) === y);
   if(!r || !hasV(r, d.c)) return null;
   if(d.f && !(d.k === 'seasonBat' ? N(r['타석']) : innNum(r['이닝']))) return null;
