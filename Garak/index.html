@@ -2595,12 +2595,12 @@ function oppCard(g){
 const briefTitle = g => { const d = Math.round((g._d - today0()) / DAY); return d === 0 ? '오늘 경기 브리핑' : d === 1 ? '내일 경기 브리핑' : '경기 브리핑'; };
 function briefThreats(D){
   if(!D) return [];
-  const all = D.rows.filter(r => r['구분'] === '타자' && r['이름']), min = Math.max(...all.map(r => N(r['타석'])), 0) * .3; // 한두 타석만 나온 타자는 빼요
+  const all = D.rows.filter(r => r['구분'] === '타자' && r['이름']), min = Math.max(...all.map(r => N(r['타석'])), 0) * .5; // 한두 타석만 나온 타자는 빼요
   const used = new Set(), sc = r => r.OPS == null ? r._k : r.OPS;
   return all.filter(r => N(r['타석']) >= min).sort((a, b) => sc(b) - sc(a)).slice(0, 3).map(r => {
     const tags = [[N(r['도루']) >= 5, '빠른 발', `도루 ${N(r['도루'])}개. 나가면 견제부터`], [N(r['장타율']) >= .6, '장타력', `장타율 ${D.f3(N(r['장타율']))}. 외야는 뒤로, 공은 낮게`], [r.출루율 >= .5, '선구안', `출루율 ${D.f3(r.출루율)}. 볼넷 주지 말고 존 안에서`], [true, '정확한 타격', `타율 ${D.f3(r.타율)}. 유인구로 타이밍 뺏기`]].filter(t => t[0]);
     const t = tags.find(x => !used.has(x[1])) || tags[0]; used.add(t[1]);
-    return { name: r['이름'], stat: r.OPS == null ? `타율 ${D.f3(r.타율)}` : `OPS ${D.f3(r.OPS)}`, tag: t[1], tip: t[2] };
+    return { name: r['이름'], stat: r.OPS == null ? `${N(r['타석'])}타석 ${D.f3(r.타율)}` : `OPS ${D.f3(r.OPS)}`, tag: t[1], tip: t[2] };
   });
 }
 function briefPool(key){
