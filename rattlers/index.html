@@ -641,7 +641,7 @@ table.wpt td.dn{color:var(--loss)}
 .radar-lg{display:flex;justify-content:center;gap:16px;font-size:13px;font-weight:600}
 .radar-lg span{display:flex;align-items:center;gap:6px}
 .radar-lg i{width:12px;height:12px;border-radius:3px;display:block}
-/* 나의 시즌 카드 (v74) */
+/* 나의 시즌 카드 (v75) */
 .rc-in{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
 .rc-in p{margin:0 0 12px;font-size:14px;color:var(--mute);line-height:1.5}
 .rc-names{display:flex;flex-wrap:wrap;gap:8px}
@@ -869,7 +869,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v74 · 나의 시즌 카드(별명·팀 내 순위·최고의 경기) 만들고 공유하기';
+const BUILD = 'v75 · 나의 시즌 카드(별명·팀 내 순위·최고의 경기) 만들고 공유하기';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
