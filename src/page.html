@@ -1762,15 +1762,17 @@ function pitRef(){
 }
 const pitTag = s => `<span class="pcare-tag ${s}">${PIT_LAB[s]}</span>`;
 function pitCareHtml(){
-  if(curYear() !== defYear()) return '';
+  // 새해 첫 등판 전에는 지난 시즌 투수들로 보여줘요
+  const yr = recOf('boxPit').filter(r => usRow(r) && dkey(r)).map(r => dkey(r).slice(0, 4)).sort().pop();
+  if(!yr || (curYear() !== yr && curYear() !== defYear())) return '';
   const R = pitRef(), by = {}; let all = 0;
-  recOf('boxPit').filter(r => usRow(r) && r['이름'] && dkey(r).slice(0, 4) === curYear() && !/합계|^계$|TOTAL/i.test(r['이름'])).forEach(r => { const o = by[r['이름']] = by[r['이름']] || { n: r['이름'], outs: 0, days: new Set() }, x = pitOuts(r['이닝']); o.outs += x; all += x; o.days.add(dkey(r)); });
+  recOf('boxPit').filter(r => usRow(r) && r['이름'] && dkey(r).slice(0, 4) === yr && !/합계|^계$|TOTAL/i.test(r['이름'])).forEach(r => { const o = by[r['이름']] = by[r['이름']] || { n: r['이름'], outs: 0, days: new Set() }, x = pitOuts(r['이닝']); o.outs += x; all += x; o.days.add(dkey(r)); });
   const L = Object.values(by).sort((a, b) => b.outs - a.outs); if(!L.length) return '';
   const am = R.g ? attendMap()[R.key] || {} : {};
   const miss = state.demo ? [] : PIT_TEAMS.filter(t => t.id !== CONFIG.SHEET_ID && !(state.pitExt || {})[t.name]).map(t => t.name);
   return `<section class="card pcare"><h3>💪 투수 등판 관리</h3><p class="muted pcare-ref">${R.g ? `다음 경기 ${fmtDate(R.g._d)} vs ${esc(R.g['상대팀'])} 기준` : '예정된 경기가 없어 오늘 기준'}</p>` +
     L.map(o => { const c = pitLoad(o.n, R.key, R.incl), sh = all ? Math.round(o.outs / all * 100) : 0;
-      return `<div class="pcare-row" data-act="member" data-name="${esc(o.n)}"><div class="pcare-top"><b>${esc(o.n)}</b>${am[o.n] === '불참' ? '<span class="muted">불참</span>' : ''}${pitTag(c.s)}</div><div class="pcare-t">${esc(c.t)}</div><div class="pcare-sh"><span class="advbar" aria-hidden="true"><i style="width:${sh}%"></i></span><small>${o.days.size}경기 ${Math.floor(o.outs / 3)}${o.outs % 3 ? '.' + o.outs % 3 : ''}이닝 · 팀의 ${sh}%</small></div></div>`; }).join('') +
+      return `<div class="pcare-row" data-act="member" data-name="${esc(o.n)}"><div class="pcare-top"><b>${esc(o.n)}</b>${am[o.n] === '불참' ? '<span class="muted">불참</span>' : ''}${pitTag(c.s)}</div><div class="pcare-t">${esc(c.t)}</div><div class="pcare-sh"><span class="advbar" aria-hidden="true"><i style="width:${sh}%"></i></span><small>${yr !== defYear() ? yr + '년 ' : ''}${o.days.size}경기 ${Math.floor(o.outs / 3)}${o.outs % 3 ? '.' + o.outs % 3 : ''}이닝 · 팀의 ${sh}%</small></div></div>`; }).join('') +
     (miss.length ? `<p class="muted pcare-ref">${esc(miss.join(', '))} 등판 기록은 아직 불러오지 못해 빠져 있어요.</p>` : '') +
     `<details class="pcare-how"><summary>계산 기준 보기</summary><p>시트에 투구 수가 없어서 상대한 타자 수(아웃+피안타+4사구)에 타자당 ${PIT_BF}구를 곱해 추정해요. 실책으로 나간 주자는 빠져서 실제보다 적을 수 있어요.</p><p>필요한 휴식은 MLB 권장 기준이에요. 30구까지 0일, 45구 1일, 60구 2일, 80구 3일, 105구 4일, 그 이상은 5일이고 사흘 연속 등판은 막아요. 최근 2주 합계가 약 ${PIT_2W}구를 넘으면 ‘주의’로 보여줘요.</p><p>${PIT_TEAMS.map(t => esc(t.name)).join('·')} 기록에서 이름이 같으면 같은 선수로 보고 등판을 합쳐요.</p></details></section>`;
 }
