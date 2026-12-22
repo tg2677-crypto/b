@@ -39,6 +39,7 @@ function doPost(e) {
     }
     if (d.action === 'vote') return saveVote_(d);
     if (d.action === 'predict') return savePredict_(d);
+    if (d.action === 'goal') return saveGoal_(d);
     if (d.action === 'import') {
       if (String(d.password || '') !== LINEUP_PASSWORD) return out_({ ok: false, code: 'auth', error: '비밀번호가 틀렸어요' });
       return importTabs_(d);
@@ -273,6 +274,50 @@ function savePredict_(d) {
   const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
   sh.getRange(row, 1, 1, 2).setNumberFormat('@');
   sh.getRange(row, 1, 1, 5).setValues([[date, name, us, them, now]]);
+  return out_({ ok: true });
+}
+
+/**
+ * 시즌 목표: '목표' 탭에 (연도, 이름, 목표, 기록시각) 저장. 목표는 "타율=0.3, 도루=10" 모양이에요.
+ * 같은 사람이 같은 연도에 다시 보내면 덮어쓰고, 목표를 비워 보내면 그 줄을 지워요.
+ */
+function saveGoal_(d) {
+  const KEYS = ['타율', '출루율', 'OPS', '안타', '홈런', '타점', '득점', '도루', '볼넷', '출전', '승', '탈삼진', '이닝', '방어율'];
+  const year = String(d.year || '').trim(), name = String(d.name || '').trim();
+  if (!/^20\d{2}$/.test(year)) return out_({ ok: false, error: '연도가 올바르지 않아요' });
+  const goals = Array.isArray(d.goals) ? d.goals : [];
+  if (goals.length > 5) return out_({ ok: false, error: '목표는 5개까지 정할 수 있어요' });
+  const parts = [];
+  for (let i = 0; i < goals.length; i++) {
+    const k = String(goals[i].k), v = Number(goals[i].v);
+    if (KEYS.indexOf(k) < 0 || !(v > 0 && v <= 999)) return out_({ ok: false, error: '목표 값이 올바르지 않아요' });
+    parts.push(k + '=' + Math.round(v * 1000) / 1000);
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const mem = ss.getSheetByName('팀원');
+  const names = mem && mem.getLastRow() > 1
+    ? mem.getRange(2, 1, mem.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).trim(); })
+    : [];
+  if (names.indexOf(name) < 0) return out_({ ok: false, error: '팀원 명단에 없는 이름이에요' });
+  let sh = ss.getSheetByName('목표');
+  if (!sh) {
+    sh = ss.insertSheet('목표');
+    sh.getRange('A:D').setNumberFormat('@');
+    sh.getRange(1, 1, 1, 4).setValues([['연도', '이름', '목표', '기록시각']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  const last = sh.getLastRow();
+  let row = 0;
+  if (last > 1) {
+    const vals = sh.getRange(2, 1, last - 1, 2).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]).trim() === year && String(vals[i][1]).trim() === name) { row = i + 2; break; }
+    }
+  }
+  if (!parts.length) { if (row) sh.deleteRow(row); return out_({ ok: true }); }
+  if (!row) row = last + 1;
+  const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+  sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[year, name, parts.join(', '), now]]);
   return out_({ ok: true });
 }
 
