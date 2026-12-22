@@ -636,7 +636,7 @@ table.wpt td.dn{color:var(--loss)}
 .rkrow.unq{opacity:.6}
 .rkrow.unq .rkb i{background:var(--mute)}
 .rk-split{font-size:11px;color:var(--mute);padding:10px 0 2px;border-bottom:1px dashed var(--line)}
-/* 투수 등판 관리 (v74) */
+/* 투수 등판 관리 (v76) */
 .pcare{margin:12px 0}
 .pcare h3{margin:0;font-size:16px}
 .pcare-ref{font-size:12.5px;margin:2px 0 4px}
@@ -888,7 +888,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v74 · 투수 등판 관리(휴식일·최근 부담, 다른 팀 등판 포함)';
+const BUILD = 'v76 · 투수 등판 관리(휴식일·최근 부담, 다른 팀 등판 포함)';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
