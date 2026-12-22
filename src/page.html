@@ -640,6 +640,26 @@ table.wpt td.dn{color:var(--loss)}
 .radar-lg{display:flex;justify-content:center;gap:16px;font-size:13px;font-weight:600}
 .radar-lg span{display:flex;align-items:center;gap:6px}
 .radar-lg i{width:12px;height:12px;border-radius:3px;display:block}
+/* 시즌 목표 (v73) */
+.goalbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin:14px 0 12px}
+.goalbox h2{margin:0 0 4px;font-size:18px}
+.goalbox p{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.goalbox details{margin-top:10px;border-top:1px solid var(--line)}
+.goalbox summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;cursor:pointer}
+.goalwho{padding:8px 0 4px}
+.goalwho>b{display:inline-flex;align-items:center;min-height:32px;font-size:14px;cursor:pointer}
+.goalr{padding:7px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.goalr>div{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.goalr>div span{font-size:12.5px;color:var(--mute);text-align:right}
+.goalr.done>div span{color:var(--win);font-weight:700}
+.goalr.done .advbar i{background:var(--win)}
+.goalchips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.goalset{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.goalset b{display:block;font-size:15px}
+.goalset small{font-size:12px;color:var(--mute)}
+.goalstep{display:flex;gap:6px;align-items:center}
+.goalstep button{width:44px;height:44px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font-size:20px;cursor:pointer}
+.goalstep input{width:76px;height:44px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -823,6 +843,9 @@ function demoData(){
       {date:d(6), name:'이정훈', answer:'미정'}, {date:d(6), name:'정우진', answer:'참석'},
       {date:d(13), name:'김민수', answer:'참석'}
     ],
+    goals: [
+      {연도:goalYear(), 이름:'김민수', 목표:'승=5, 탈삼진=30'}, {연도:goalYear(), 이름:'박서준', 목표:'타율=0.3, 도루=10'}
+    ],
     lineup: [
       {날짜:d(6), 타순:'1', 이름:'장태양', 포지션:'중견수', 비고:''},
       {날짜:d(6), 타순:'2', 이름:'박서준', 포지션:'유격수', 비고:''},
@@ -841,7 +864,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v72 · 고급 기록(BABIP·K%·FIP)과 순위 막대, 선수 비교 레이더';
+const BUILD = 'v73 · 선수별 시즌 목표와 달성률';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
@@ -880,19 +903,20 @@ async function load(){
   }
   try{
     const recKeys = Object.keys(CONFIG.REC_TABS);
-    const [members, schedule, lineup, attendRaw, votes, preds, opp, oppRecent, ...recRows] = await Promise.all([
+    const [members, schedule, lineup, attendRaw, votes, preds, opp, oppRecent, goals, ...recRows] = await Promise.all([
       ...Object.values(CONFIG.TABS).map(loadTab),
       loadTab(CONFIG.ATTEND_TAB).catch(() => []),
       loadTab(CONFIG.VOTE_TAB).catch(() => []),
       (CONFIG.PREDICT ? loadTab(CONFIG.PREDICT_TAB).catch(() => []) : Promise.resolve([])),
       loadTab(CONFIG.OPP_TAB).then(r => r.length && '상대팀' in r[0] && '구분' in r[0] ? r : []).catch(() => []),
       loadTab(CONFIG.OPP_RECENT_TAB || '상대최근').then(r => r.length && '상대팀' in r[0] && '구분' in r[0] ? r.map(o => { Object.keys(o).forEach(k => { if(typeof o[k] === 'string') o[k] = o[k].replace(/\u200b/g, ''); }); return o; }) : []).catch(() => []),
+      loadTab(CONFIG.GOAL_TAB || '목표').then(r => r.length && '연도' in r[0] && '목표' in r[0] ? r : []).catch(() => state.data.goals || []),
       ...recKeys.map(k => loadTab(CONFIG.REC_TABS[k]).catch(() => []))
     ]);
     const rec = {}; recKeys.forEach((k, i) => rec[k] = recRows[i] || []);
     // 날짜·상대팀이 빈 줄(예: 이닝스코어의 상대팀 줄)은 바로 위 줄 값을 이어받아요
     Object.values(rec).forEach(rows => { let prev = null; rows.forEach(r => { if(!('날짜' in r)) return; if(!String(r['날짜'] || '').trim() && prev){ r['날짜'] = prev['날짜']; if(!String(r['상대팀'] || '').trim()) r['상대팀'] = prev['상대팀']; } else prev = r; }); }); // fillDown
-    state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, rec}; applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
+    state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, goals, rec}; applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
     writeCache(state.data);
   }catch(e){
     if(state.loaded) state.offline = true;
@@ -1902,7 +1926,7 @@ function playerView(name){
   if(sp && N(sp['선수게임']) > 0) h += `<h4>⚾ 투수</h4><div class="pdtiles">${T(fmtStat('ERA', sp['ERA']), '방어율')}${T(esc(sp['이닝']), '이닝')}${T(esc(sp['승']) + '-' + esc(sp['패']), '승-패')}${T(esc(sp['삼진']), '탈삼진')}${T(fmtStat('WHIP', sp['WHIP']), 'WHIP')}${T(esc(sp['선수게임']), '등판')}</div>`;
   const ar = (state.data.attend || []).filter(r => r.name === name), yes = ar.filter(r => r.answer === '참석').length;
   if(ar.length) h += `<h4>📅 출석</h4><div class="pdg"><span>참석 응답</span><span><b>${yes}</b> / ${ar.length}경기 (${Math.round(yes / ar.length * 100)}%)</span></div>`;
-  h += advHtml(name) + compareSelect(name) + badgeHtml(name) + defHtml(name);
+  h += goalPlayerHtml(name) + advHtml(name) + compareSelect(name) + badgeHtml(name) + defHtml(name);
   if(bats.length){
     const games = bats.map(r => ({ d: dkey(r), opp: r['상대팀'], ab: N(r['타수']), h: N(r['안타']), rbi: N(r['타점']), sb: N(r['도루']), r: N(r['득점']), bb: N(r['볼넷']) + N(r['사구']) }));
     h += sprayHtml(name);
@@ -2046,6 +2070,116 @@ function badgeHtml(name){
     <div class="sub" style="margin:12px 0 4px">업적</div><div class="badges">${plain.sort((a, b) => (b[3] > 0) - (a[3] > 0)).map(plainCard).join('')}</div>`;
 }
 function badgeCount(name){ return badgesOf(name).filter(b => b[3] > 0).length; }
+
+/* ---------- 시즌 목표 ---------- */
+// '목표' 탭: 연도 · 이름 · 목표("타율=0.3, 도루=10") · 기록시각. 저장은 Apps Script의 goal 기능이 해요
+const GOAL_MAX = 5;
+const GOAL_DEFS = {
+  '타율': { k: 'seasonBat', c: '타율', f: 3, step: .01, max: 1, base: .3 }, '출루율': { k: 'seasonBat', c: '출루율', f: 3, step: .01, max: 1, base: .4 }, 'OPS': { k: 'seasonBat', c: 'OPS', f: 3, step: .05, max: 5, base: .7 },
+  '안타': { k: 'seasonBat', c: '총안타', u: '개', base: 10 }, '홈런': { k: 'seasonBat', c: '홈런', u: '개', base: 1 }, '타점': { k: 'seasonBat', c: '타점', u: '점', base: 10 }, '득점': { k: 'seasonBat', c: '득점', u: '점', base: 10 },
+  '도루': { k: 'seasonBat', c: '도루', u: '개', base: 10 }, '볼넷': { k: 'seasonBat', c: '볼넷', u: '개', base: 5 }, '출전': { k: 'seasonBat', c: '선수게임', u: '경기', base: 10 },
+  '승': { k: 'seasonPit', c: '승', u: '승', base: 3 }, '탈삼진': { k: 'seasonPit', c: '삼진', u: '개', base: 20 }, '이닝': { k: 'seasonPit', c: '이닝', u: '이닝', base: 20 }, '방어율': { k: 'seasonPit', c: 'ERA', f: 2, step: .5, max: 99, base: 7, low: true }
+};
+// 12월부터는 다음 시즌 목표를 받아요
+function goalYear(){ const t = new Date(); return String(t.getFullYear() + (t.getMonth() === 11 ? 1 : 0)); }
+const ipText = v => { const o = Math.round(v * 3); return Math.floor(o / 3) + (o % 3 ? '.' + o % 3 : ''); };
+const goalFmt = (k, v) => { const d = GOAL_DEFS[k]; return d.f ? v.toFixed(d.f).replace(/^0\./, d.f === 3 ? '.' : '0.') : (k === '이닝' ? ipText(v) : v) + d.u; };
+const goalTitle = (k, v) => k === '승' || k === '이닝' ? goalFmt(k, v) : `${k} ${goalFmt(k, v)}`;
+function goalsOf(name, y){
+  const r = (state.data.goals || []).filter(x => x['이름'] === name && yrOf(x['연도']) === y).pop(), out = [];
+  String(r ? r['목표'] : '').split(',').forEach(s => { const [k, v] = s.split('=').map(x => x.trim()); if(GOAL_DEFS[k] && +v > 0) out.push([k, +v]); });
+  return out;
+}
+// 연도가 안 적힌 시즌 기록은 "점수가 나온 마지막 경기의 연도" 것으로 봐요. 새해 일정만 올라온 때 작년 기록이 새 목표의 달성률로 잡히지 않게요
+function goalStat(name, k, y){
+  const d = GOAL_DEFS[k], played = gamesOf().filter(g => actualScore(g)).map(g => g._d.getFullYear()), last = played.length ? String(Math.max(...played)) : defYear();
+  const r = ((state.data.rec || {})[d.k] || []).find(x => x['이름'] === name && (yrOf(x['연도']) || last) === y);
+  if(!r || !hasV(r, d.c)) return null;
+  if(d.f && !(d.k === 'seasonBat' ? N(r['타석']) : innNum(r['이닝']))) return null;
+  return d.c === '이닝' ? innNum(r[d.c]) : N(r[d.c]);
+}
+function goalRows(name, y){
+  return goalsOf(name, y).map(([k, goal]) => {
+    const d = GOAL_DEFS[k], v = goalStat(name, k, y), prev = v == null ? goalStat(name, k, String(y - 1)) : null;
+    const ok = v != null && (d.low ? v <= goal : v >= goal - 1e-9), pct = v == null ? 0 : ok ? 100 : Math.min(99, Math.floor((d.low ? goal / v : v / goal) * 100));
+    const txt = v == null ? (prev == null ? '기록이 쌓이면 달성률이 나와요' : `${y - 1}년 ${goalFmt(k, prev)}`)
+      : ok ? `현재 ${goalFmt(k, v)} · ${d.f ? '목표 달성 중' : '달성 🎉'}` : `현재 ${goalFmt(k, v)} · ${d.f ? '' : goalFmt(k, goal - v) + ' 남음 · '}${pct}%`;
+    return `<div class="goalr${ok ? ' done' : ''}"><div><b>${goalTitle(k, goal)}${d.low ? ' 이하' : ''}</b><span>${txt}</span></div><span class="advbar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>`;
+  }).join('');
+}
+function goalPlayerHtml(name){
+  const y = goalYear(), now = String(new Date().getFullYear()), mine = name === state.me;
+  let h = '';
+  (y === now ? [y] : [y, now]).forEach(yy => { const rows = goalRows(name, yy); if(rows || (mine && yy === y)) h += `<h4>🎯 ${yy} 시즌 목표</h4>${rows}`; });
+  return h + (mine ? `<button class="sharebtn" data-act="goal-edit">${goalsOf(name, y).length ? '목표 고치기' : '내 목표 정하기'}</button>` : '');
+}
+function goalBoard(){
+  const names = state.data.members.map(m => m['이름']).filter(Boolean);
+  if(!names.length || !(CONFIG.ATTEND_URL || state.demo)) return '';
+  const y = goalYear(), me = names.includes(state.me) ? state.me : '', others = names.filter(n => n !== me && goalsOf(n, y).length), my = me ? goalRows(me, y) : '';
+  return `<section class="goalbox"><h2>🎯 ${y} 시즌 목표</h2>` + (me
+    ? `<p>${esc(me)}님${my ? '의 목표예요' : ', 이루고 싶은 기록을 정해 보세요'} <button class="link" data-act="change-me">이름 바꾸기</button></p>${my}<button class="sharebtn" data-act="goal-edit">${my ? '목표 고치기' : '내 목표 정하기'}</button>`
+    : `<p>이름을 입력하면 내 목표를 정할 수 있어요</p><div class="who-row"><input class="who-input" type="text" placeholder="이름 입력 (예: 홍길동)" autocomplete="off" enterkeyhint="done" aria-label="내 이름"><button class="who-ok" data-act="set-me">확인</button></div>`)
+    + (others.length ? `<details><summary>팀원 목표 보기 (${others.length}명)</summary>${others.map(n => `<div class="goalwho"><b data-act="member" data-name="${esc(n)}">${esc(n)}</b>${goalRows(n, y)}</div>`).join('')}</details>` : '') + `</section>`;
+}
+const goalInput = (k, v) => GOAL_DEFS[k].f ? v.toFixed(GOAL_DEFS[k].f) : String(Math.round(v));
+// 처음 고를 때 채워 주는 값: 지난 시즌보다 조금 높게
+function goalSuggest(k){
+  const d = GOAL_DEFS[k], p = goalStat(state.me, k, String(goalYear() - 1));
+  if(!p) return d.base;
+  if(d.low) return Math.max(.5, Math.floor((p - .5) * 2) / 2);
+  return d.f ? Math.min(d.max, Math.ceil(p * 100 + 1) / 100) : Math.max(Math.floor(p) + 1, Math.ceil(p * 1.2));
+}
+function goalEditView(){
+  const y = goalYear(), dr = state.goalDraft, on = Object.keys(dr);
+  const chips = kind => `<div class="goalchips">${Object.keys(GOAL_DEFS).filter(k => GOAL_DEFS[k].k === kind).map(k => `<button class="chip" data-act="goal-pick" data-k="${k}" aria-pressed="${k in dr}">${k}</button>`).join('')}</div>`;
+  return `<div class="pd-top"><div><h2>${y} 시즌 목표</h2><div class="muted" style="font-size:13px">${esc(state.me)} · 최대 ${GOAL_MAX}개</div></div><button class="pd-x" data-act="pd-close" aria-label="닫기">✕</button></div>
+    <h4>🏏 타자</h4>${chips('seasonBat')}<h4>⚾ 투수</h4>${chips('seasonPit')}
+    ${on.length ? on.map(k => { const p = goalStat(state.me, k, String(y - 1)); return `<div class="goalset"><div><b>${k}${GOAL_DEFS[k].low ? ' (이하)' : ''}</b><small>${p == null ? `${y - 1}년 기록 없음` : `${y - 1}년 ${goalFmt(k, p)}`}</small></div><div class="goalstep"><button data-act="goal-step" data-k="${k}" data-d="-1" aria-label="${k} 목표 낮추기">−</button><input data-goal="${k}" inputmode="decimal" autocomplete="off" aria-label="${k} 목표" value="${esc(dr[k])}"><button data-act="goal-step" data-k="${k}" data-d="1" aria-label="${k} 목표 올리기">+</button></div></div>`; }).join('') : '<p class="muted">위에서 목표로 삼을 기록을 골라 주세요.</p>'}
+    <button class="sharebtn" data-act="goal-save">저장</button>`;
+}
+function goalAct(act, el){
+  const body = document.getElementById('pdBody'), k = el.dataset.k, d = GOAL_DEFS[k];
+  if(act === 'goal-edit'){
+    state.goalDraft = {}; goalsOf(state.me, goalYear()).forEach(([g, v]) => state.goalDraft[g] = goalInput(g, v));
+    body.innerHTML = goalEditView(); body.scrollTop = 0; document.getElementById('pd').classList.add('on');
+  }
+  else if(act === 'goal-pick'){
+    if(k in state.goalDraft) delete state.goalDraft[k];
+    else if(Object.keys(state.goalDraft).length >= GOAL_MAX){ toast(`목표는 ${GOAL_MAX}개까지 정할 수 있어요`); return; }
+    else state.goalDraft[k] = goalInput(k, goalSuggest(k));
+    const y = body.scrollTop; body.innerHTML = goalEditView(); body.scrollTop = y;
+  }
+  else if(act === 'goal-step'){
+    const st = d.step || 1, v = Math.round((N(state.goalDraft[k]) + st * +el.dataset.d) / st) * st;
+    state.goalDraft[k] = goalInput(k, Math.max(st, Math.min(d.max || 999, v)));
+    body.querySelector(`input[data-goal="${k}"]`).value = state.goalDraft[k];
+  }
+  else if(act === 'goal-save') saveGoals();
+}
+async function saveGoals(){
+  const name = state.me, year = goalYear(), goals = [];
+  for(const k of Object.keys(state.goalDraft)){
+    const d = GOAL_DEFS[k], raw = String(state.goalDraft[k]).trim(), v = d.f ? +raw : Math.round(+raw);
+    if(!(v > 0) || v > (d.max || 999)){ toast(`${k} 목표 숫자를 확인해 주세요${d.f === 3 ? ' (예: 0.300)' : ''}`, 3500); return; }
+    goals.push({ k, v });
+  }
+  if(!goals.length && !goalsOf(name, year).length){ toast('목표로 삼을 기록을 골라 주세요'); return; }
+  const before = state.data.goals || [];
+  state.data.goals = before.filter(r => !(r['이름'] === name && yrOf(r['연도']) === year)).concat(goals.length ? { '연도': year, '이름': name, '목표': goals.map(g => `${g.k}=${g.v}`).join(', ') } : []);
+  closePlayer(); rerenderKeepScroll();
+  if(state.demo){ toast('미리보기라 저장은 되지 않아요'); return; }
+  toast('저장 중…', 10000);
+  try{
+    const j = await postJson({ action: 'goal', year, name, goals });
+    if(!j.ok) throw new Error(j.error || '저장 실패');
+    toast(goals.length ? '목표를 저장했어요' : '목표를 지웠어요'); writeCache(state.data);
+  }catch(e){
+    state.data.goals = before; rerenderKeepScroll();
+    document.getElementById('pdBody').innerHTML = goalEditView(); document.getElementById('pd').classList.add('on');  // 고른 값을 잃지 않게 다시 열어요
+    toast('목표를 저장하지 못했어요: ' + (e instanceof TypeError ? '인터넷 연결을 확인해 주세요' : e.message || e), 4500);
+  }
+}
 
 /* ---------- 선수 비교 ---------- */
 function compareView(a, b){
@@ -3206,7 +3340,7 @@ function membersList(){
   }).join('');
 }
 function viewMembers(){
-  return `<input class="search" id="search" type="search" placeholder="이름·포지션 검색" aria-label="이름·포지션 검색" value="${esc(state.query)}" autocomplete="off">
+  return goalBoard() + `<input class="search" id="search" type="search" placeholder="이름·포지션 검색" aria-label="이름·포지션 검색" value="${esc(state.query)}" autocomplete="off">
     <div id="mlist">${membersList()}</div>`;
 }
 
@@ -3257,6 +3391,7 @@ document.addEventListener('click', e => {
   else if(act === 'cal-sub'){ calSub(); }
   else if(act === 'share-opp'){ shareOpp(el.dataset.key); }
   else if(act === 'share-season'){ shareSeason(); }
+  else if(act.startsWith('goal-')){ goalAct(act, el); }
   else if(act === 'pd-close'){ closePlayer(); }
   else if(act === 'pd-bg'){ if(e.target === el) closePlayer(); }
   else if(act === 'mvp-open'){ state.openMvp.add(el.dataset.key); rerenderKeepScroll(); }
@@ -3335,6 +3470,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   if(e.target.dataset && e.target.dataset.act === 'pb-seek'){ pbAct('pb-seek', e.target); return; }
+  if(e.target.dataset && e.target.dataset.goal){ state.goalDraft[e.target.dataset.goal] = e.target.value; return; }
   if(e.target.id === 'search'){ state.query = e.target.value; document.getElementById('mlist').innerHTML = membersList(); }
 });
 document.addEventListener('keydown', e => {
