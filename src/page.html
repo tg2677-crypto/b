@@ -640,6 +640,16 @@ table.wpt td.dn{color:var(--loss)}
 .radar-lg{display:flex;justify-content:center;gap:16px;font-size:13px;font-weight:600}
 .radar-lg span{display:flex;align-items:center;gap:6px}
 .radar-lg i{width:12px;height:12px;border-radius:3px;display:block}
+/* 나의 시즌 카드 (v75) */
+.rc-in{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px}
+.rc-in p{margin:0 0 12px;font-size:14px;color:var(--mute);line-height:1.5}
+.rc-names{display:flex;flex-wrap:wrap;gap:8px}
+.rc-sel{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:14px;color:var(--mute)}
+.rc-sel select{flex:1;min-height:44px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md)}
+.rc-img{display:grid;place-items:center;min-height:320px;background:#0E2418;border-radius:var(--r-lg);overflow:hidden;color:#C9D8CE;font-size:14px}
+.rc-img img{display:block;width:100%;height:auto}
+#rcShare{min-height:48px;position:sticky;bottom:0;z-index:1}#rcShare:disabled{opacity:.5;cursor:default}
+.rc-link{display:block;width:100%;min-height:44px;margin-top:6px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 /* 경기 전날 브리핑 */
 .card.brief{margin-top:10px}
 .brief h3{margin:0;font-size:16px}
@@ -859,7 +869,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v74 · 경기 전날 브리핑 카드';
+const BUILD = 'v75 · 나의 시즌 카드(별명·팀 내 순위·최고의 경기) 만들고 공유하기';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
@@ -1822,13 +1832,13 @@ async function shareSeason(){
 }
 function awardsView(){
   const bat = recOf('seasonBat'), pit = recOf('seasonPit');
-  if(!bat.length && !pit.length) return `<div class="empty">시즌 기록이 있어야 시상이 나와요.</div>`;
+  if(!bat.length && !pit.length) return recapHtml() + `<div class="empty">시즌 기록이 있어야 시상이 나와요.</div>`;
   const tg = Math.max(0, ...bat.map(r => N(r['팀게임'])), ...pit.map(r => N(r['팀게임'])));
   const minPA = Math.max(5, Math.round(tg * 0.7)), minInn = Math.max(3, Math.round(tg * 0.35));
   const top = (rows, key, ok, asc) => rows.filter(r => r['이름'] && ok(r) && (asc || N(r[key]) > 0)).map(r => ({ n: r['이름'], v: N(r[key]) })).sort((a, b) => asc ? a.v - b.v : b.v - a.v);
   const rate = v => v.toFixed(3).replace(/^0\./, '.'), int = v => String(v);
   const pa = r => N(r['타석']) >= minPA;
-  let h = seasonReportHtml() + milestoneHtml() + `<h2 style="margin-top:8px">🏆 시즌 시상</h2><div class="awgrid">`;
+  let h = recapHtml() + seasonReportHtml() + milestoneHtml() + `<h2 style="margin-top:8px">🏆 시즌 시상</h2><div class="awgrid">`;
   h += awardCard('👑 타율왕', `${minPA}타석 이상`, top(bat, '타율', pa), rate);
   h += awardCard('🎯 출루왕', `${minPA}타석 이상`, top(bat, '출루율', pa), rate);
   h += awardCard('🔥 OPS왕', `${minPA}타석 이상`, top(bat, 'OPS', pa), rate);
@@ -1920,6 +1930,7 @@ function playerView(name){
   if(sp && N(sp['선수게임']) > 0) h += `<h4>⚾ 투수</h4><div class="pdtiles">${T(fmtStat('ERA', sp['ERA']), '방어율')}${T(esc(sp['이닝']), '이닝')}${T(esc(sp['승']) + '-' + esc(sp['패']), '승-패')}${T(esc(sp['삼진']), '탈삼진')}${T(fmtStat('WHIP', sp['WHIP']), 'WHIP')}${T(esc(sp['선수게임']), '등판')}</div>`;
   const ar = (state.data.attend || []).filter(r => r.name === name), yes = ar.filter(r => r.answer === '참석').length;
   if(ar.length) h += `<h4>📅 출석</h4><div class="pdg"><span>참석 응답</span><span><b>${yes}</b> / ${ar.length}경기 (${Math.round(yes / ar.length * 100)}%)</span></div>`;
+  if(rcPlayers().includes(name)) h += `<button class="sharebtn" data-act="recap" data-name="${esc(name)}">🎴 ${rcYear()} 시즌 카드 보기</button>`;
   h += advHtml(name) + compareSelect(name) + badgeHtml(name) + defHtml(name);
   if(bats.length){
     const games = bats.map(r => ({ d: dkey(r), opp: r['상대팀'], ab: N(r['타수']), h: N(r['안타']), rbi: N(r['타점']), sb: N(r['도루']), r: N(r['득점']), bb: N(r['볼넷']) + N(r['사구']) }));
@@ -1981,6 +1992,194 @@ function calSub(){
   box.classList.add('on');
 }
 const calLinks = () => `<div class="callinks"><button type="button" data-act="cal-sub">📅 캘린더 자동 연동</button></div>`;
+
+/* ---------- 나의 시즌 카드 (선수별 결산 이미지) ---------- */
+// 결산 연도: 기록 탭에서 고른 연도, 없으면 경기 결과가 있는 가장 최근 연도 (새해가 되어도 지난 시즌 카드가 남아요)
+function rcYears(){ return [...new Set(gamesOf().filter(resultInfo).map(g => String(g._d.getFullYear())))].sort().reverse(); }
+function rcYear(){ const ys = rcYears(), want = state.tab === 'record' ? state.year : ''; return ys.includes(want) ? want : ys[0] || ''; }
+function rcRows(k){ const y = rcYear(), latest = rcYears()[0]; return ((state.data.rec || {})[k] || []).filter(r => r['이름'] && (yrOf(r['연도']) || latest) === y); }
+function rcBox(k, name){ const y = rcYear(); return ((state.data.rec || {})[k] || []).filter(r => r['이름'] === name && usRow(r) && dkey(r).startsWith(y + '-')).sort((a, b) => dkey(a).localeCompare(dkey(b))); }
+function rcPlayers(){
+  if(!rcYear()) return [];
+  const on = rcRows('seasonBat').filter(r => N(r['타석']) > 0).concat(rcRows('seasonPit').filter(r => innNum(r['이닝']) > 0)).map(r => r['이름']);
+  return [...new Set(on)].sort((a, b) => (b === state.me) - (a === state.me) || a.localeCompare(b, 'ko'));
+}
+const rcRate = v => v.toFixed(3).replace(/^0\./, '.');
+// 순위 매기는 기록들: [키, 이름, 표에서 값 꺼내기, 값 표시, 별명, 옵션(q 규정 필요 · low 낮을수록 좋음 · hide 순위 칩에는 안 씀 · top 별명을 줄 최저 순위, 기본 4)]
+const RC_BAT = [
+  ['avg', '타율', r => N(r['타율']), rcRate, '안타 제조기', { q: 1 }],
+  ['obp', '출루율', r => N(r['출루율']), rcRate, '일단 나가고 보는 출루 머신', { q: 1 }],
+  ['ops', 'OPS', r => N(r['OPS']), rcRate, '타선의 심장', { q: 1 }],
+  ['h', '안타', r => N(r['총안타']), v => v + '개', '쉬지 않는 방망이'],
+  ['hr', '홈런', r => N(r['홈런']), v => v + '개', '담장을 노리는 한 방'],
+  ['d2', '2루타', r => N(r['2루타']), v => v + '개', '외야를 가르는 갭 히터'],
+  ['rbi', '타점', r => N(r['타점']), v => v + '점', '찬스의 해결사'],
+  ['r', '득점', r => N(r['득점']), v => v + '점', '홈플레이트 단골손님'],
+  ['sb', '도루', r => N(r['도루']), v => v + '개', '베이스 위의 폭주기관차'],
+  ['bb', '볼넷', r => N(r['볼넷']), v => v + '개', '눈으로 치는 타자'],
+  ['kp', '타석당 삼진', r => hasV(r, '삼진') && N(r['타석']) ? N(r['삼진']) / N(r['타석']) : null, v => (v * 100).toFixed(1) + '%', '삼진을 모르는 방망이', { q: 1, low: 1, hide: 1 }],
+  ['g', '출전', r => N(r['선수게임']), v => v + '경기', '그라운드 개근상', { top: 3 }]
+];
+const RC_PIT = [
+  ['ip', '이닝', r => innNum(r['이닝']), v => Math.floor(v + .01) + (Math.round(v % 1 * 3) % 3 ? '.' + Math.round(v % 1 * 3) : '') + '이닝', '마운드의 철인', { top: 2 }],
+  ['so', '탈삼진', r => N(r['삼진']), v => v + '개', '우리 팀 닥터 K', { top: 2 }],
+  ['w', '다승', r => N(r['승']), v => v + '승', '승리를 부르는 어깨', { top: 2 }],
+  ['sv', '세이브', r => N(r['세이브']), v => v + '개', '뒷문을 잠그는 수호신', { top: 1 }],
+  ['era', '방어율', r => hasV(r, 'ERA') ? N(r['ERA']) : null, v => v.toFixed(2), '짠물 피칭의 대가', { q: 1, low: 1, top: 1 }]
+];
+const RC_NICK = ['내년 시즌 비밀병기', '타석이 기다리는 히든카드', '팀을 채우는 든든한 한 자리', '반격을 준비하는 기대주', '언제든 준비된 조커', '더그아웃의 에너지', '다음 시즌의 주인공', '분위기를 바꾸는 카드', '없으면 허전한 팀의 한 조각', '한 방을 품은 다크호스', '그라운드가 부르는 이름', '팀이 믿는 뒷심', '벤치에서도 빛나는 응원단장', '승부처를 기다리는 승부사', '묵묵히 달리는 살림꾼', '언제나 반가운 동료'];
+// 모든 선수의 팀 내 순위표: { 이름: [{k, l, v, txt, rank, tie, z, nick, hide}] }
+function rcRanks(){
+  const out = {};
+  [['seasonBat', RC_BAT, r => N(r['타석']), .7, 5], ['seasonPit', RC_PIT, r => innNum(r['이닝']), .35, 3]].forEach(([tab, defs, vol, per, lo]) => {
+    const rows = rcRows(tab).filter(r => vol(r) > 0), minV = Math.max(lo, Math.round(Math.max(0, ...rows.map(r => N(r['팀게임']))) * per));
+    defs.forEach(([k, l, get, fmt, nick, o = {}]) => {
+      const L = rows.filter(r => !o.q || vol(r) >= minV).map(r => ({ n: r['이름'], v: get(r) })).filter(x => x.v != null && (o.low || x.v > 0));
+      if(L.length < (o.q ? 3 : 1)) return;
+      const mean = L.reduce((s, x) => s + x.v, 0) / L.length, sd = Math.sqrt(L.reduce((s, x) => s + (x.v - mean) ** 2, 0) / L.length) || 1;
+      L.forEach(x => (out[x.n] = out[x.n] || []).push({ k, l, v: x.v, txt: fmt(x.v), nick, hide: o.hide || (o.q && L.length < 6 && L.filter(y => o.low ? y.v < x.v : y.v > x.v).length > 0), top: o.top || 4, rank: 1 + L.filter(y => o.low ? y.v < x.v - 1e-9 : y.v > x.v + 1e-9).length, tie: L.filter(y => Math.abs(y.v - x.v) < 1e-9).length, z: (x.v - mean) / sd * (o.low ? -1 : 1) }));
+    });
+  });
+  return out;
+}
+// 별명: 팀에서 순위가 높고 두드러진 기록부터 한 사람에게 하나씩, 겹치지 않게 나눠 줘요
+function rcNicks(ranks){
+  const used = new Set(), out = {};
+  Object.keys(ranks).flatMap(n => ranks[n].filter(x => x.rank <= x.top).map(x => ({ n, x }))).sort((a, b) => a.x.rank - b.x.rank || b.x.z - a.x.z || a.n.localeCompare(b.n, 'ko')).forEach(({ n, x }) => {
+    if(out[n] || used.has(x.k)) return; used.add(x.k);
+    out[n] = { t: x.nick, why: `${x.l} ${x.txt}${x.rank <= 3 ? ` · 팀 내 ${x.tie > 1 ? '공동 ' : ''}${x.rank}위` : ''}` };
+  });
+  const free = [...RC_NICK];
+  rcPlayers().slice().sort((a, b) => a.localeCompare(b, 'ko')).forEach(n => { if(out[n]) return; if(!free.length) free.push(...RC_NICK); out[n] = { t: free.splice(hashS(n) % free.length, 1)[0], why: '' }; });
+  return out;
+}
+function rcData(name){
+  const y = rcYear(), m = memberOf(name), sb = rcRows('seasonBat').find(r => r['이름'] === name && N(r['타석']) > 0), sp = rcRows('seasonPit').find(r => r['이름'] === name && innNum(r['이닝']) > 0);
+  const all = rcRanks(), mine = all[name] || [], bats = rcBox('boxBat', name), pits = rcBox('boxPit', name);
+  // 하루에 두 경기를 할 수도 있어서 날짜 + 상대팀으로 경기를 구분해요
+  const gk = r => dkey(r) + '|' + normT(r['상대팀']), byG = {};
+  bats.forEach(r => { byG[gk(r)] = { ...byG[gk(r)], r, b: r }; }); pits.forEach(r => { byG[gk(r)] = { ...byG[gk(r)], r, p: r }; });
+  const sched = {}; gamesOf().forEach(g => sched[keyOf(g._d) + '|' + normT(g['상대팀'])] = g);
+  const games = Object.keys(byG).sort().map(k => {
+    const { r, b, p } = byG[k], bb = b ? N(b['볼넷']) + N(b['사구']) : 0, res = String((p || {})['결과'] || '');
+    const pa = (state.data.rec.pa || []).filter(x => x['이름'] === name && usRow(x) && gk(x) === k).map(x => (paParse(x['결과']) || {}).kind), hr = pa.filter(t => t === 'hr').length, xb = pa.filter(t => t === 'h2' || t === 'h3').length;
+    const bs = b ? N(b['안타']) * 3 + hr * 4 + xb + N(b['타점']) * 2 + N(b['득점']) + N(b['도루']) + bb : 0;
+    const ps = p ? Math.max(0, innNum(p['이닝']) * 2 + N(p['삼진']) * 1.5 - N(p['자책']) * 2 + (res.includes('승') ? 4 : res.includes('세') ? 3 : 0)) : 0;
+    return { d: parseDate(dkey(r)), opp: r['상대팀'], g: sched[k], b, p, bb, hr, bs, ps, score: bs + ps };
+  });
+  const top = games.slice().sort((a, b) => b.score - a.score || b.d - a.d)[0];
+  let best = null;
+  if(top && top.score > 0){
+    const L = [], { b, p } = top;
+    if(b && top.bs) L.push(`${N(b['타수'])}타수 ${N(b['안타'])}안타` + [[top.hr, '홈런'], [N(b['타점']), '타점'], [N(b['득점']), '득점'], [N(b['도루']), '도루'], [top.bb, '볼넷·사구']].filter(q => q[0]).map(q => ` ${q[0]}${q[1]}`).join(''));
+    if(p && top.ps) L.push(`${p['이닝']}이닝 ${N(p['삼진'])}탈삼진 ${N(p['실점'])}실점${p['결과'] ? ` (${p['결과']})` : ''}`);
+    const key = keyOf(top.d);
+    best = { when: fmtDate(top.d), opp: top.opp, res: top.g && resultInfo(top.g), score: top.g ? scoreText(top.g['점수']) : '', lines: L,
+      say: top.ps > top.bs ? pitComment(p, key) : !N(b['안타']) ? (top.bb >= 2 ? '공 하나까지 골라 낸 끈질긴 출루' : N(b['타점']) ? '안타 없이도 점수를 만든 팀 배팅' : '빠른 발로 상대를 흔든 하루') : batComment({ n: name, ab: N(b['타수']), h: N(b['안타']), rbi: N(b['타점']), r: N(b['득점']), sb: N(b['도루']), bb: top.bb }, key) };
+  }
+  // 순위 칩: 1위부터, 여럿이 몰린 공동 순위는 빼요
+  const chips = mine.filter(x => !x.hide && x.rank <= 3 && x.tie <= 3).sort((a, b) => a.rank - b.rank || b.z - a.z).slice(0, 6).map(x => ({ rank: x.rank, t: `${x.l} ${x.tie > 1 ? '공동 ' : ''}${x.rank}위` }));
+  const tile = k => { const x = mine.find(q => q.k === k); return x ? [x.l === '다승' ? '승리' : x.l, x.txt.replace(/(개|점|이닝|승|경기)$/, '')] : null; };
+  const bt = [];
+  if(sb){
+    if(N(sb['타율'])) bt.push(['타율', rcRate(N(sb['타율']))]); if(N(sb['OPS'])) bt.push(['OPS', rcRate(N(sb['OPS']))]);
+    const cnt = ['h', 'hr', 'rbi', 'r', 'sb', 'bb'], pick = mine.filter(x => cnt.includes(x.k)).sort((a, b) => (b.k === 'h') - (a.k === 'h') || a.rank - b.rank || b.z - a.z).slice(0, 6 - bt.length).map(x => x.k);
+    cnt.filter(k => pick.includes(k)).forEach(k => bt.push(tile(k)));
+  }
+  const pt = sp ? ['ip', 'so', 'w', 'sv'].map(tile).filter(Boolean).slice(0, 3) : [];
+  if(sp && pt.length < 3) pt.push(['등판', String(N(sp['선수게임']))]);
+  // 시즌 이야기
+  const facts = []; let run = 0, streak = 0; games.forEach(x => { if(!x.b) return; if(N(x.b['안타']) > 0) streak = Math.max(streak, ++run); else if(N(x.b['타수']) > 0) run = 0; });
+  const mvp = games.filter(x => { const c = {}; Object.values(votesOf(keyOf(x.d))).forEach(p => c[p] = (c[p] || 0) + 1); return c[name] && c[name] === Math.max(...Object.values(c)); }).length;
+  if(mvp) facts.push(`경기 MVP ${mvp}회 선정`);
+  if(streak >= 3) facts.push(`${streak}경기 연속 안타`);
+  const multi = games.filter(x => x.b && N(x.b['안타']) >= 2).length; if(multi) facts.push(`한 경기 2안타 이상 ${multi}번`);
+  const vs = {}; games.forEach(x => { if(!x.b) return; const o = vs[normT(x.opp)] = vs[normT(x.opp)] || { n: x.opp, ab: 0, h: 0 }; o.ab += N(x.b['타수']); o.h += N(x.b['안타']); });
+  const prey = Object.values(vs).filter(o => o.ab >= 4 && o.h / o.ab >= .4).sort((a, b) => b.h / b.ab - a.h / a.ab || b.ab - a.ab)[0];
+  if(prey) facts.push(`${prey.n} 상대로 ${prey.ab}타수 ${prey.h}안타`);
+  const w = games.filter(x => x.g && (resultInfo(x.g) || {}).cls === 'win').length; if(w) facts.push(`함께 뛴 경기에서 팀 ${w}승`);
+  const gp = Math.max(N((sb || {})['선수게임']), N((sp || {})['선수게임'])), tg = Math.max(N((sb || {})['팀게임']), N((sp || {})['팀게임']));
+  return { y, name, sub: [m['번호'] ? '#' + m['번호'] : '', m['포지션'], gp ? (gp * 2 >= tg ? `${tg}경기 중 ${gp}경기 출전` : `${gp}경기 출전`) : ''].filter(Boolean).join('  ·  '), nick: rcNicks(all)[name] || { t: RC_NICK[0], why: '' }, bt, pt, pitFirst: !sb || (sp && N(sb['타석']) < 5), best, chips, facts: facts.slice(0, 3) };
+}
+async function rcCard(D){
+  const FF = '"Pretendard Variable","Pretendard","Noto Sans KR","Apple SD Gothic Neo",sans-serif', F = (w, s) => `${w} ${s}px ${FF}`;
+  // 한글 글꼴은 글자 묶음별로 나뉘어 있어서, 카드에 쓸 글자를 먼저 받아 두고 그려요 (늦으면 기본 글꼴)
+  try{ await Promise.race([document.fonts.load(F(800, 40), CONFIG.TEAM_NAME + '시즌 결산의최고경기팀내순위이야기타자투수' + JSON.stringify(D)), new Promise(r => setTimeout(r, 2500))]); }catch(e){}
+  const logo = await loadImg(CONFIG.LOGO);
+  const W = 1080, P = 72, I = W - P * 2, c = document.createElement('canvas'), x = c.getContext('2d');
+  const C = { ink: '#EAF1EC', mute: '#9DB5A6', amber: '#F5B82E', soft: '#C9D8CE' };
+  const box = (l, t, w, h, r, col) => { x.fillStyle = col; x.beginPath(); x.roundRect ? x.roundRect(l, t, w, h, r) : x.rect(l, t, w, h); x.fill(); };
+  // 폭에 맞게 글씨를 줄여서 쓰고, 그래도 길면 …로 자르기
+  const put = (t, l, y, w, size, col, mw, min) => { x.fillStyle = col; let s = size; x.font = F(w, s); while(mw && x.measureText(t).width > mw && s > (min || size * .6)) x.font = F(w, s -= 2); if(mw && x.measureText(t).width > mw){ while(t.length > 1 && x.measureText(t + '…').width > mw) t = t.slice(0, -1); t += '…'; } x.fillText(t, l, y); return x.measureText(t).width; };
+  const paint = () => {
+    let y = 14;
+    // 머리: 로고 · 팀 · 연도
+    if(logo){ x.save(); x.beginPath(); x.arc(P + 44, 108, 44, 0, Math.PI * 2); x.clip(); x.drawImage(logo, P, 64, 88, 88); x.restore(); }
+    put(CONFIG.TEAM_NAME, P + (logo ? 112 : 0), 122, 700, 40, C.ink, 480);
+    x.textAlign = 'right'; put(`${D.y} 시즌 결산`, W - P, 122, 700, 34, C.amber); x.textAlign = 'left';
+    // 이름 · 별명
+    put(D.name, P, 280, 800, 112, '#fff', I); put(D.sub, P, 338, 600, 32, C.soft, I);
+    y = 384; const nh = D.nick.why ? 184 : 136; box(P, y, I, nh, 28, 'rgba(245,184,46,.13)');
+    put(D.nick.t, P + 40, y + 88, 800, 60, C.amber, I - 80); if(D.nick.why) put(D.nick.why, P + 40, y + 144, 600, 32, C.soft, I - 80);
+    y += nh + 24;
+    const tiles = T => { const n = 3, g = 16, w = (I - g * (n - 1)) / n; T.forEach(([l, v], i) => { const L = P + (i % n) * (w + g), t = y + Math.floor(i / n) * 156; box(L, t, w, 140, 20, 'rgba(255,255,255,.07)'); put(l, L + 28, t + 46, 600, 28, C.mute, w - 56); put(v, L + 28, t + 112, 800, 58, '#fff', w - 56); }); y += Math.ceil(T.length / n) * 156 + 8; };
+    const head = t => { y += 44; put(t, P, y, 700, 32, C.mute); y += 24; };
+    const two = D.bt.length && D.pt.length;
+    [[D.bt, '타자'], [D.pt, '투수']].sort((a, b) => D.pitFirst ? (a[1] === '타자') - (b[1] === '타자') : 0).forEach(([T, l]) => { if(!T.length) return; if(two) head(l); tiles(T); });
+    if(D.chips.length){
+      head('팀 내 순위'); let l = P; const h = 72;
+      D.chips.forEach(q => { x.font = F(700, 34); const w = x.measureText(q.t).width + 52; if(l + w > W - P){ l = P; y += h + 14; } const one = q.rank === 1; box(l, y, w, h, 36, one ? C.amber : 'rgba(255,255,255,.1)'); put(q.t, l + 26, y + 48, 700, 34, one ? '#1A1A12' : C.ink); l += w + 14; });
+      y += h + 24;
+    }
+    if(D.best){
+      const B = D.best; head('최고의 경기'); const h = 176 + B.lines.length * 52 + 28; box(P, y, I, h, 28, 'rgba(255,255,255,.07)');
+      put(B.when, P + 40, y + 56, 600, 30, C.soft);
+      let rw = 0; if(B.score || B.res){ x.textAlign = 'right'; const t = [B.score, B.res ? B.res.label : ''].filter(Boolean).join('  '); rw = put(t, W - P - 40, y + 112, 800, 48, '#fff'); x.textAlign = 'left'; }
+      put('vs ' + B.opp, P + 40, y + 112, 800, 48, '#fff', I - 110 - rw);
+      B.lines.forEach((t, i) => put(t, P + 40, y + 172 + i * 52, 700, 38, C.amber, I - 80));
+      put(B.say, P + 40, y + h - 32, 600, 30, C.soft, I - 80); y += h + 20;
+    }
+    if(D.facts.length){ head('시즌 이야기'); D.facts.forEach(t => { y += 46; box(P + 4, y - 18, 12, 12, 6, C.amber); put(t, P + 40, y, 700, 36, C.ink, I - 40); y += 10; }); y += 12; }
+    y += 76; x.textAlign = 'center'; put((location.host ? location.host + location.pathname : CONFIG.TEAM_NAME).replace(/index\.html$/, ''), W / 2, y, 500, 26, 'rgba(255,255,255,.55)'); x.textAlign = 'left';
+    return y + 40;
+  };
+  // 한 번 그려 높이를 재고, 그 높이로 바탕부터 다시 그려요
+  c.width = W; c.height = 10; const H = Math.round(paint()); c.height = H;
+  const grd = x.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#06110B'); grd.addColorStop(.5, '#0E2418'); grd.addColorStop(1, '#17442D'); x.fillStyle = grd; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#C8262F'; x.fillRect(0, 0, W, 14); paint();
+  return new Promise(res => c.toBlob(b => res(b && { blob: b, w: W, h: H }), 'image/png'));
+}
+const rcAlt = D => [`${D.name} ${D.y} 시즌 카드`, D.nick.t, D.nick.why, ...D.bt.concat(D.pt).map(t => t.join(' ')), ...D.chips.map(q => '팀 내 ' + q.t), D.best ? `최고의 경기 ${D.best.when} vs ${D.best.opp} ${D.best.lines.join(', ')}` : '', ...D.facts].filter(Boolean).join(', ');
+let _rc = null; // 지금 열려 있는 카드 { name, blob, url }
+async function openRecap(name){
+  const names = rcPlayers(); if(!names.length){ toast('아직 결산할 시즌 기록이 없어요'); return; }
+  if(!names.includes(name)) name = names[0];
+  const D = rcData(name), body = document.getElementById('pdBody'); if(_rc && _rc.url) URL.revokeObjectURL(_rc.url);
+  const me = _rc = { name, y: D.y };
+  body.innerHTML = `<div class="pd-top"><h2>${D.y} 시즌 카드</h2><button class="pd-x" data-act="pd-close" aria-label="닫기">✕</button></div>
+    <label class="rc-sel"><span>선수</span><select id="rcSel">${names.map(n => `<option${n === name ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <div class="rc-img" id="rcImg" aria-busy="true"><span>카드 만드는 중…</span></div>
+    <button class="sharebtn" id="rcShare" data-act="recap-share" disabled>카드 공유하기</button>
+    <button class="rc-link" data-act="member" data-name="${esc(name)}">${esc(name)} 선수 기록 전체 보기</button>`;
+  body.scrollTop = 0; document.getElementById('pd').classList.add('on');
+  let R = null; try{ R = await rcCard(D); }catch(e){}
+  const el = document.getElementById('rcImg'); if(_rc !== me || !el) return; // 그사이 다른 선수를 골랐으면 버려요
+  el.removeAttribute('aria-busy');
+  if(!R){ el.innerHTML = '<span>카드를 만들지 못했어요. 다시 열어 주세요.</span>'; return; }
+  me.blob = R.blob; me.url = URL.createObjectURL(R.blob);
+  el.innerHTML = `<img src="${me.url}" width="${R.w}" height="${R.h}" alt="${esc(rcAlt(D))}">`; document.getElementById('rcShare').disabled = false;
+}
+async function shareRecap(){
+  if(!_rc || !_rc.blob) return;
+  const t = `${CONFIG.TEAM_NAME} ${_rc.name} ${_rc.y} 시즌 카드`, file = new File([_rc.blob], t.replace(/\s+/g, '-') + '.png', { type: 'image/png' });
+  try{ if(navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file], title: t }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = _rc.url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  toast('이미지를 저장했어요. 휴대폰에선 사진을 길게 눌러 저장할 수 있어요', 4500);
+}
+function recapHtml(){ // 기록 탭 → 시상·전적 안의 입구
+  const names = rcPlayers(); if(!names.length) return '';
+  return `<h2>🎴 나의 ${rcYear()} 시즌 카드</h2><div class="rc-in"><p>이름을 누르면 별명, 팀 내 순위, 최고의 경기를 담은 카드가 나와요. 카톡에 바로 공유할 수 있어요.</p><div class="rc-names">${names.map(n => `<button class="chip" data-act="recap" data-name="${esc(n)}" aria-pressed="${n === state.me}">${esc(n)}</button>`).join('')}</div></div>`;
+}
 
 /* ---------- 배지 ---------- */
 function mvpWinners(){
@@ -3407,6 +3606,8 @@ document.addEventListener('click', e => {
   else if(act === 'share-brief'){ shareBrief(el.dataset.key); }
   else if(act === 'share-opp'){ shareOpp(el.dataset.key); }
   else if(act === 'share-season'){ shareSeason(); }
+  else if(act === 'recap'){ openRecap(el.dataset.name); }
+  else if(act === 'recap-share'){ shareRecap(); }
   else if(act === 'pd-close'){ closePlayer(); }
   else if(act === 'pd-bg'){ if(e.target === el) closePlayer(); }
   else if(act === 'mvp-open'){ state.openMvp.add(el.dataset.key); rerenderKeepScroll(); }
@@ -3481,6 +3682,7 @@ document.addEventListener('toggle', e => {
   else if(d.classList.contains('att-fold')) d.open ? state.openFold.add(d.dataset.key) : state.openFold.delete(d.dataset.key);
 }, true);
 document.addEventListener('change', e => {
+  if(e.target.id === 'rcSel') openRecap(e.target.value);
   if(e.target.id === 'cmpSel' && e.target.value){ const pb = document.getElementById('pdBody'); pb.innerHTML = compareView(e.target.dataset.me, e.target.value); pb.scrollTop = 0; }
 });
 document.addEventListener('input', e => {
