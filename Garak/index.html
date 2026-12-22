@@ -636,6 +636,25 @@ table.wpt td.dn{color:var(--loss)}
 .rkrow.unq{opacity:.6}
 .rkrow.unq .rkb i{background:var(--mute)}
 .rk-split{font-size:11px;color:var(--mute);padding:10px 0 2px;border-bottom:1px dashed var(--line)}
+/* 투수 등판 관리 (v74) */
+.pcare{margin:12px 0}
+.pcare h3{margin:0;font-size:16px}
+.pcare-ref{font-size:12.5px;margin:2px 0 4px}
+.pcare-row{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
+.pcare-row.one{cursor:auto}
+.pcare-top{display:flex;align-items:center;gap:8px;font-size:13px}
+.pcare-top b{font-size:15px}
+.pcare-tag{flex:none;margin-left:auto;padding:2px 8px;border-radius:var(--r-sm);font-size:12px;font-weight:700;color:#fff;background:#1F7A4D}
+.pcare-tag.y{background:var(--amber);color:#1A1A12}
+.pcare-tag.r{background:#B3412E}
+.pcare-t{font-size:13px;line-height:1.5;margin-top:2px}
+.pcare-sh{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin-top:4px}
+.pcare-sh small{font-size:11.5px;color:var(--mute)}
+.pcare-how{margin-top:6px;font-size:12.5px;color:var(--mute)}
+.pcare-how summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:700}
+.pcare-how p{margin:0 0 6px;line-height:1.55}
+.pcare-warn{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);font-size:13px;line-height:1.5}
+.pcare-warn .pcare-tag{margin:1px 0 0}
 .radar{margin:6px 0 10px}
 .radar svg{display:block;width:100%;max-width:340px;margin:0 auto}
 .radar-lg{display:flex;justify-content:center;gap:16px;font-size:13px;font-weight:600}
@@ -768,7 +787,7 @@ function cellText(c){
   if(m) return `${m[1]}-${String(+m[2]+1).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
   return String(c.v);
 }
-function loadTabJsonp(name){
+function loadTabJsonp(name, sheet = CONFIG.SHEET_ID){
   return new Promise((resolve, reject) => {
     const cb = '__gv' + (++_gv);
     const s = document.createElement('script');
@@ -788,23 +807,23 @@ function loadTabJsonp(name){
       done(null, heads.every(h => !h) ? toObjects(rows) : toObjects([heads, ...rows]));
     };
     s.onerror = () => done(new Error(`"${name}" 탭을 읽지 못했어요. 시트 공유 설정과 탭 이름을 확인해 주세요`));
-    s.src = `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?tqx=responseHandler:${cb}&headers=1&sheet=${encodeURIComponent(name)}&_=${Date.now()}`;
+    s.src = `https://docs.google.com/spreadsheets/d/${sheet}/gviz/tq?tqx=responseHandler:${cb}&headers=1&sheet=${encodeURIComponent(name)}&_=${Date.now()}`;
     document.head.appendChild(s);
   });
 }
 // 위 방식이 막힌 환경을 위한 두 번째 방법 (CSV 요청)
-async function loadTabCsv(name){
-  const url = `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}&_=${Date.now()}`;
+async function loadTabCsv(name, sheet = CONFIG.SHEET_ID){
+  const url = `https://docs.google.com/spreadsheets/d/${sheet}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}&_=${Date.now()}`;
   const res = await fetch(url, { cache: 'no-store' });
   if(!res.ok) throw new Error(`"${name}" 탭을 읽지 못했어요 (${res.status})`);
   const text = await res.text();
   if(/^\s*<(!doctype|html)/i.test(text)) throw new Error(`"${name}" 탭이 구글 로그인 화면으로 연결돼요. 시트 공유 설정을 확인해 주세요`);
   return toObjects(parseCSV(text));
 }
-async function loadTab(name){
-  try{ return await loadTabJsonp(name); }
+async function loadTab(name, sheet){
+  try{ return await loadTabJsonp(name, sheet); }
   catch(e1){
-    try{ return await loadTabCsv(name); }
+    try{ return await loadTabCsv(name, sheet); }
     catch(e2){ throw new Error(e1.message + ' (두 번째 방법: ' + (e2.message || e2) + ')'); }
   }
 }
@@ -854,12 +873,22 @@ function demoData(){
       {날짜:d(-7), 타순:'1', 이름:'박서준', 포지션:'유격수', 비고:''},
       {날짜:d(-7), 타순:'2', 이름:'장태양', 포지션:'중견수', 비고:''},
       {날짜:d(-7), 타순:'3', 이름:'김민수', 포지션:'투수', 비고:'선발'}
-    ]
+    ],
+    rec: {
+      boxPit: [
+        {날짜:d(-1), 상대팀:'연습경기', 팀:CONFIG.TEAM_NAME, 이름:'김민수', 결과:'', 이닝:'5', 피안타:'9', 실점:'5', 자책:'3', '4사구':'4', 삼진:'4'},
+        {날짜:d(-7), 상대팀:'레드삭스 야구단', 팀:CONFIG.TEAM_NAME, 이름:'정우진', 결과:'승', 이닝:'4.1', 피안타:'5', 실점:'3', 자책:'2', '4사구':'3', 삼진:'5'}
+      ],
+      seasonPit: [
+        {이름:'김민수', 선수게임:'1', 이닝:'5', 승:'0', 패:'0', 삼진:'4', ERA:'4.20', WHIP:'2.60'},
+        {이름:'정우진', 선수게임:'1', 이닝:'4.1', 승:'1', 패:'0', 삼진:'5', ERA:'3.23', WHIP:'1.85'}
+      ]
+    }
   };
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v72 · 고급 기록(BABIP·K%·FIP)과 순위 막대, 선수 비교 레이더';
+const BUILD = 'v74 · 투수 등판 관리(휴식일·최근 부담, 다른 팀 등판 포함)';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
@@ -892,6 +921,7 @@ async function load(){
   if(!CONFIG.SHEET_ID){
     state.data = demoData(); state.demo = true; state.loaded = true; state.lastLoad = Date.now(); render(); return;
   }
+  if(!state.pitExt){ try{ state.pitExt = JSON.parse(localStorage.getItem(PIT_EXT_KEY)) || {}; }catch(e){ state.pitExt = {}; } }
   if(!state.loaded){
     const c = readCache();
     if(c && c.schedule){ state.data = c; state.loaded = true; render(); }
@@ -899,7 +929,7 @@ async function load(){
   try{
     const recKeys = Object.keys(CONFIG.REC_TABS);
     const [members, schedule, lineup, attendRaw, votes, preds, opp, oppRecent, ...recRows] = await Promise.all([
-      ...Object.values(CONFIG.TABS).map(loadTab),
+      ...Object.values(CONFIG.TABS).map(n => loadTab(n)),
       loadTab(CONFIG.ATTEND_TAB).catch(() => []),
       loadTab(CONFIG.VOTE_TAB).catch(() => []),
       (CONFIG.PREDICT ? loadTab(CONFIG.PREDICT_TAB).catch(() => []) : Promise.resolve([])),
@@ -912,6 +942,7 @@ async function load(){
     Object.values(rec).forEach(rows => { let prev = null; rows.forEach(r => { if(!('날짜' in r)) return; if(!String(r['날짜'] || '').trim() && prev){ r['날짜'] = prev['날짜']; if(!String(r['상대팀'] || '').trim()) r['상대팀'] = prev['상대팀']; } else prev = r; }); }); // fillDown
     state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, rec}; applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
     writeCache(state.data);
+    loadPitExt();
   }catch(e){
     if(state.loaded) state.offline = true;
     else state.error = e.message || String(e);
@@ -1696,10 +1727,81 @@ function viewRecord(){
     h += `<div class="sumrow"><div><b>${esc(tv['순위'] || '-')}</b><span>순위</span></div><div><b>${esc(tv['승'] ?? '-')}-${esc(tv['패'] ?? '-')}${tv['무'] && tv['무'] !== '0' ? '-' + esc(tv['무']) : ''}</b><span>승-패</span></div><div><b>${esc(tv['득점'] ?? '-')}</b><span>득점</span></div><div><b>${esc(tv['실점'] ?? '-')}</b><span>실점</span></div></div>`;
     if(tv['리그']) h += `<p class="muted" style="font-size:12px;margin:6px 0 0">${esc(tv['리그'])}</p>`;
   }
-  h += `<div class="seg recseg"><button data-act="rec-sub" data-sub="bat" aria-pressed="${state.recSub === 'bat'}">타자</button><button data-act="rec-sub" data-sub="pit" aria-pressed="${state.recSub === 'pit'}">투수</button><button data-act="rec-sub" data-sub="adv" aria-pressed="${state.recSub === 'adv'}">📊 고급</button><button data-act="rec-sub" data-sub="aw" aria-pressed="${state.recSub === 'aw'}">🏆 시상·전적</button></div>` + (state.recSub === 'aw' ? awardsView() : state.recSub === 'adv' ? advView() : statTable(state.recSub));
+  h += `<div class="seg recseg"><button data-act="rec-sub" data-sub="bat" aria-pressed="${state.recSub === 'bat'}">타자</button><button data-act="rec-sub" data-sub="pit" aria-pressed="${state.recSub === 'pit'}">투수</button><button data-act="rec-sub" data-sub="adv" aria-pressed="${state.recSub === 'adv'}">📊 고급</button><button data-act="rec-sub" data-sub="aw" aria-pressed="${state.recSub === 'aw'}">🏆 시상·전적</button></div>` + (state.recSub === 'aw' ? awardsView() : state.recSub === 'adv' ? advView() : (state.recSub === 'pit' ? pitCareHtml() : '') + statTable(state.recSub));
   return h;
 }
 
+
+/* ---------- 투수 등판 관리 ----------
+   박스_투수 탭으로 상대한 타자 수(아웃 + 피안타 + 4사구)를 세고, 타자당 4구로 투구 수를 추정해요.
+   필요한 휴식일은 MLB Pitch Smart(19~22세) 기준: 30구까지 0일, 45구 1일, 60구 2일, 80구 3일, 105구 4일, 그 이상 5일.
+   같은 선수가 여러 팀에서 던지므로 다른 팀 시트의 박스_투수도 읽어 이름이 같으면 합쳐요. */
+const PIT_TEAMS = [{"name":"카리스","id":"1dAe6YaJHM7gcgrobXn9Hzi-9ki4nqmmfSMf0aMYm2dc"},{"name":"가락불스","id":"1t5ckHfUYsqVeMXTZypEHrIyhc9yDUT4JYqF3wD9x594"},{"name":"래틀러스","id":"1_eHRVsDQxtLlhan0I7DW6hCH8jUqthxxUGM1_eVUpxg"}];
+const PIT_EXT_KEY = 'team-pitext-' + CONFIG.SHEET_ID;
+const PIT_BF = 4, PIT_2W = 150;
+const PIT_LAB = { r: '휴식 필요', y: '주의', g: '등판 가능' };
+async function loadPitExt(){
+  const others = PIT_TEAMS.filter(t => t.id !== CONFIG.SHEET_ID);
+  const old = state.pitExt || {}, got = await Promise.all(others.map(t => loadTab(CONFIG.REC_TABS.boxPit, t.id).then(rows => rows.filter(r => r['팀'] === t.name)).catch(() => null)));
+  const ext = {}; others.forEach((t, i) => { const rows = got[i] || old[t.name]; if(rows) ext[t.name] = rows; });
+  state.pitExt = ext;
+  try{ localStorage.setItem(PIT_EXT_KEY, JSON.stringify(ext)); }catch(e){}
+  if(((state.tab === 'record' && state.recSub === 'pit') || (state.tab === 'lineup' && state.luMode === 'build')) && !drag) rerenderKeepScroll();
+}
+const pitOuts = v => { const [a, b] = String(v ?? '').split('.'); return N(a) * 3 + N(b); };
+const pitDay = k => Math.round(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / DAY);
+const pitMd = k => `${+k.slice(5, 7)}/${+k.slice(8, 10)}`;
+const pitRest = np => np <= 30 ? 0 : np <= 45 ? 1 : np <= 60 ? 2 : np <= 80 ? 3 : np <= 105 ? 4 : 5;
+// 한 선수의 날짜별 등판(오래된 순). 같은 날 여러 번 던졌으면 합쳐요
+function pitOutings(name){
+  const by = {}, add = (r, team) => { const k = dkey(r); if(r['이름'] !== name || !k) return; const o = by[k] = by[k] || { k, day: pitDay(k), outs: 0, bf: 0, teams: [] };
+    const outs = pitOuts(r['이닝']); o.outs += outs; o.bf += outs + N(r['피안타']) + N(r['4사구']); if(!o.teams.includes(team)) o.teams.push(team); };
+  recOf('boxPit').filter(usRow).forEach(r => add(r, CONFIG.TEAM_NAME));
+  Object.entries(state.pitExt || {}).forEach(([t, rows]) => rows.forEach(r => add(r, t)));
+  return Object.values(by).map(o => ({ ...o, np: o.bf * PIT_BF })).sort((a, b) => a.day - b.day);
+}
+// key 날짜에 던져도 되는지: s = r(휴식 필요) · y(주의) · g(가능), t = 이유
+function pitLoad(name, key, incl){
+  const ref = pitDay(key), L = pitOutings(name).filter(o => o.day < ref || (incl && o.day === ref)), last = L[L.length - 1];
+  if(!last) return { s: 'g', t: '아직 등판 기록이 없어요' };
+  const on = o => `${pitMd(o.k)} ${o.teams.join('·')} ${o.bf}타자(약 ${o.np}구)`, has = d => L.some(o => o.day === d);
+  let free = 0, by = last; L.forEach(o => { const f = o.day + pitRest(o.np) + 1; if(f > free){ free = f; by = o; } });
+  if(has(ref - 1) && has(ref - 2) && free <= ref){ free = ref + 1; by = last; }
+  if(incl && last.day === ref) free = Math.max(free, ref + 1);
+  if(free > ref){ const d = new Date(free * DAY); return { s: 'r', t: `${on(by)} · ${d.getUTCMonth() + 1}/${d.getUTCDate()}부터 가능` }; }
+  const gap = ref - last.day - 1, w2 = L.filter(o => o.day >= ref - 14), np = w2.reduce((s, o) => s + o.np, 0);
+  if(gap === 0) return { s: 'y', t: `전날 ${on(last)} · 던지더라도 짧게` };
+  if(np >= PIT_2W) return { s: 'y', t: `최근 2주 ${w2.length}번 등판, 약 ${np}구 · 이닝을 줄여 주세요` };
+  return { s: 'g', t: `마지막 등판 ${pitMd(last.k)} ${last.teams.join('·')} · ${gap}일 휴식${gap >= 60 ? ' · 오랜만이라 짧게 시작' : ''}` };
+}
+function pitRef(){
+  const t = today0(), n = gamesOf().filter(g => g._d >= t && !resultInfo(g)).sort((a, b) => a._d - b._d)[0];
+  return n ? { key: keyOf(n._d), g: n, incl: false } : { key: keyOf(t), g: null, incl: true };
+}
+const pitTag = s => `<span class="pcare-tag ${s}">${PIT_LAB[s]}</span>`;
+function pitCareHtml(){
+  if(curYear() !== defYear()) return '';
+  const R = pitRef(), by = {}; let all = 0;
+  recOf('boxPit').filter(r => usRow(r) && r['이름'] && dkey(r).slice(0, 4) === curYear() && !/합계|^계$|TOTAL/i.test(r['이름'])).forEach(r => { const o = by[r['이름']] = by[r['이름']] || { n: r['이름'], outs: 0, days: new Set() }, x = pitOuts(r['이닝']); o.outs += x; all += x; o.days.add(dkey(r)); });
+  const L = Object.values(by).sort((a, b) => b.outs - a.outs); if(!L.length) return '';
+  const am = R.g ? attendMap()[R.key] || {} : {};
+  const miss = state.demo ? [] : PIT_TEAMS.filter(t => t.id !== CONFIG.SHEET_ID && !(state.pitExt || {})[t.name]).map(t => t.name);
+  return `<section class="card pcare"><h3>💪 투수 등판 관리</h3><p class="muted pcare-ref">${R.g ? `다음 경기 ${fmtDate(R.g._d)} vs ${esc(R.g['상대팀'])} 기준` : '예정된 경기가 없어 오늘 기준'}</p>` +
+    L.map(o => { const c = pitLoad(o.n, R.key, R.incl), sh = all ? Math.round(o.outs / all * 100) : 0;
+      return `<div class="pcare-row" data-act="member" data-name="${esc(o.n)}"><div class="pcare-top"><b>${esc(o.n)}</b>${am[o.n] === '불참' ? '<span class="muted">불참</span>' : ''}${pitTag(c.s)}</div><div class="pcare-t">${esc(c.t)}</div><div class="pcare-sh"><span class="advbar" aria-hidden="true"><i style="width:${sh}%"></i></span><small>${o.days.size}경기 ${Math.floor(o.outs / 3)}${o.outs % 3 ? '.' + o.outs % 3 : ''}이닝 · 팀의 ${sh}%</small></div></div>`; }).join('') +
+    (miss.length ? `<p class="muted pcare-ref">${esc(miss.join(', '))} 등판 기록은 아직 불러오지 못해 빠져 있어요.</p>` : '') +
+    `<details class="pcare-how"><summary>계산 기준 보기</summary><p>시트에 투구 수가 없어서 상대한 타자 수(아웃+피안타+4사구)에 타자당 ${PIT_BF}구를 곱해 추정해요. 실책으로 나간 주자는 빠져서 실제보다 적을 수 있어요.</p><p>필요한 휴식은 MLB 권장 기준이에요. 30구까지 0일, 45구 1일, 60구 2일, 80구 3일, 105구 4일, 그 이상은 5일이고 사흘 연속 등판은 막아요. 최근 2주 합계가 약 ${PIT_2W}구를 넘으면 ‘주의’로 보여줘요.</p><p>${PIT_TEAMS.map(t => esc(t.name)).join('·')} 기록에서 이름이 같으면 같은 선수로 보고 등판을 합쳐요.</p></details></section>`;
+}
+function pitCarePlayer(name){
+  if(!recOf('boxPit').some(r => r['이름'] === name && usRow(r) && dkey(r))) return '';
+  const R = pitRef(), c = pitLoad(name, R.key, R.incl);
+  return `<h4>💪 투수 · 등판 관리</h4><div class="pcare-row one"><div class="pcare-top"><span class="muted">${R.g ? `다음 경기 ${pitMd(R.key)} 기준` : '오늘 기준'}</span>${pitTag(c.s)}</div><div class="pcare-t">${esc(c.t)}</div></div>`;
+}
+function pitWarn(name, key){
+  if(!name) return '';
+  const c = pitLoad(name, key); if(c.s === 'g') return '';
+  return `<div class="pcare-warn" role="status">${pitTag(c.s)}<div><b>투수 ${esc(name)}</b><br>${esc(c.t)}</div></div>`;
+}
 
 /* ---------- 시상 · 전적 · MVP · 개인 페이지 ---------- */
 const normT = s => String(s || '').replace(/\s+/g, '').toLowerCase();
@@ -1930,6 +2032,7 @@ function playerView(name){
     const bl = Object.values(by).filter(o => o.ab).sort((a, b) => b.ab - a.ab);
     if(bl.length) h += `<h4>🏏 타자 · 상대팀별 타격</h4><table class="h2t"><tr><th>상대</th><th>경기</th><th>타수</th><th>안타</th><th>타율</th></tr>${bl.map(o => `<tr><td>${esc(o.n)}</td><td>${o.g}</td><td>${o.ab}</td><td>${o.h}</td><td>${(o.h / o.ab).toFixed(3).replace(/^0\./, '.')}</td></tr>`).join('')}</table>`;
   }
+  h += pitCarePlayer(name);
   if(pits.length) h += `<h4>⚾ 투수 · 경기별 투구</h4>` + pits.slice().reverse().map(r => `<div class="pdg"><span>${dkey(r).slice(5).replace('-', '/')} vs ${esc(r['상대팀'])}</span><span>${esc(r['이닝'])}이닝 ${esc(r['피안타'])}피안타 ${esc(r['실점'])}실점 ${esc(r['삼진'])}K${r['결과'] ? ' · ' + esc(r['결과']) : ''}</span></div>`).join('');
   if(!bats.length && !pits.length && !ar.length) h += `<div class="empty">아직 보여줄 기록이 없어요.</div>`;
   return h;
@@ -2934,7 +3037,9 @@ function bdCoach(pool){
   const nm = x => esc(x);
   const notes = [];
   // 1) 투수: 투수 기록이 있는 후보 중 평균자책 가장 낮은 선수 (3이닝 이상)
-  let P = pool.filter(x => pitInn(x) >= 9).sort((a, c) => era(a) - era(c))[0] || pool.filter(x => defOf(x, 'P').g > 0).sort((a, c) => defOf(c, 'P').g - defOf(a, 'P').g)[0] || '';
+  const pickP = list => list.filter(x => pitInn(x) >= 9).sort((a, c) => era(a) - era(c))[0] || list.filter(x => defOf(x, 'P').g > 0).sort((a, c) => defOf(c, 'P').g - defOf(a, 'P').g)[0] || '';
+  // 휴식이 더 필요한 투수는 빼고 고르고, 쉰 투수가 없으면 그대로 추천하면서 알려줘요
+  const P0 = pickP(pool), P = pickP(pool.filter(x => pitLoad(x, b.key).s !== 'r')) || P0;
   // 2) 포수: 포수 가능한 후보 중 타격 좋은 선수
   // 팀원 탭 포지션 입력값은 보지 않고, 박스스코어 출전 경험 + 수비 점수로만 정해요
   const gAll = x => SLOTS.reduce((t, k) => t + defOf(x, k).g, 0);
@@ -2962,6 +3067,7 @@ function bdCoach(pool){
   const T = (x, k) => { const r = batRowOf(x); return r ? fmtStat(k, r[k]) : '-'; };
   if(P) notes.push(`⚾ 마운드는 <b>${nm(P)}</b> — 평균자책 ${fmtStat('ERA', era(P))}. ` + say('P' + b.key + P, ['투수 후보 중 가장 안정적이에요.', '“야구는 투수 놀음” — 오늘 승부의 열쇠예요.', '초구 스트라이크만 잘 잡아도 절반은 성공.', '매덕스처럼 제구와 완급으로 끌고 가 봐요.']));
   else notes.push('⚾ 투수 기록이 있는 후보가 없어서 투수는 직접 정해 주세요.');
+  if(P0 && P0 !== P) notes.push(`😴 <b>${nm(P0)}</b> 선수는 휴식이 더 필요해서 투수에서 뺐어요. ${esc(pitLoad(P0, b.key).t)}`);
   if(C) notes.push(`🧤 안방은 <b>${nm(C)}</b> — ` + say('C' + b.key + C, ['포수 가능 선수 중 방망이가 가장 좋아요.', '투수와 호흡이 오늘의 핵심. 위기엔 바깥쪽 낮게!', '팝타임 빠르게 — 도루 하나 잡으면 흐름이 와요.']));
   if(o1) notes.push(`1번 <b>${nm(o1)}</b> — 출루율 ${T(o1, '출루율')}. ` + say('1' + b.key + o1, ['나가면 뛰는 리드오프.', '이치로처럼 내야 땅볼도 전력질주!', '선두타자 출루가 오늘 득점의 시작이에요.', '공 많이 보고 상대 투수 구종을 팀에 알려 줘요.']));
   if(o3) notes.push(`3번 <b>${nm(o3)}</b> — OPS ${T(o3, 'OPS')}. ` + say('3' + b.key + o3, ['팀 최고의 타자를 3번에 — MLB 정석이에요.', '1회부터 타석이 돌아오는 팀의 중심.', '주자 있으면 해결, 없으면 출루. 만능 역할.']));
@@ -3141,6 +3247,7 @@ function viewBuilder(){
     <div class="bd-bar"><button data-act="bd-shuf-order">🔀 타순 섞기</button><button data-act="bd-shuf-pos">🔄 포지션 섞기</button><button data-act="bd-real">📋 시트 라인업 불러오기</button><button data-act="bd-clear">🧹 비우기</button></div>
     ${hint}
     ${b.coach && b.coach.length ? `<div class="coach"><div class="h">🤖 감독의 한마디</div>${b.coach.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
+    ${pitWarn(b.slots.P, b.key)}
     <div class="field" role="group" aria-label="포지션 배치">${FIELD_SVG}${slotHtml}</div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px"><h2 style="margin:0">후보 <span class="muted" style="font-size:13px">${cands.length}명</span></h2>
       <div class="seg" style="margin:0;width:190px"><button data-act="bd-pool" data-pool="att" aria-pressed="${b.pool === 'att'}" style="padding:6px">참석자 ${attN}</button><button data-act="bd-pool" data-pool="all" aria-pressed="${b.pool === 'all'}" style="padding:6px">전체</button></div></div>
