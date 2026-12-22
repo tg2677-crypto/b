@@ -921,7 +921,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v78 · 새해에 지난 시즌 기록이 새 연도로 보이던 문제 수정';
+const BUILD = 'v79 · 지난 시즌 기록 보관해서 계속 보기';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
@@ -974,7 +974,7 @@ async function load(){
     const rec = {}; recKeys.forEach((k, i) => rec[k] = recRows[i] || []);
     // 날짜·상대팀이 빈 줄(예: 이닝스코어의 상대팀 줄)은 바로 위 줄 값을 이어받아요
     Object.values(rec).forEach(rows => { let prev = null; rows.forEach(r => { if(!('날짜' in r)) return; if(!String(r['날짜'] || '').trim() && prev){ r['날짜'] = prev['날짜']; if(!String(r['상대팀'] || '').trim()) r['상대팀'] = prev['상대팀']; } else prev = r; }); }); // fillDown
-    state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, goals, rec}; applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
+    state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, goals, rec}; await addPastSeasons(rec); applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
     writeCache(state.data);
     loadPitExt();
   }catch(e){
@@ -982,6 +982,32 @@ async function load(){
     else state.error = e.message || String(e);
   }
   render();
+}
+
+/* ---------- 지난 시즌 기록 ---------- */
+// 새 시즌 기록이 시트를 덮어써도 지난 시즌을 볼 수 있게, 자동으로 보관해 둔 seasons/<연도>.json 에서 시트에 없는 것만 채워요
+// (scripts/archive-seasons.mjs가 3시간마다 만들어요)
+const _past = {};
+async function pastJson(name){
+  if(!_past[name]){ const r = await fetch('seasons/' + name + '.json', { cache: 'no-cache' }); if(!r.ok) throw new Error(name); _past[name] = await r.json(); }
+  return _past[name];
+}
+async function addPastSeasons(rec){
+  const dy = defYear(), empty = !(rec.seasonBat || []).length;
+  const years = (await pastJson('index').catch(() => [])).filter(y => y < dy || (y === dy && empty));
+  const files = await Promise.all(years.map(y => pastJson(y).catch(() => null)));
+  const gameOf = r => dkey(r) + '|' + normT(r['상대팀']);
+  files.forEach((f, i) => { if(!f) return; const y = years[i];
+    Object.keys(CONFIG.REC_TABS).forEach(k => {
+      if(!f[k]) return;
+      const rows = f[k].rows.map(v => { const o = {}; f[k].head.forEach((h, j) => o[h] = v[j]); return o; }), live = rec[k] || [];
+      if(SEASONAL.has(k)){
+        if(live.some(r => yrOf(r['연도']) === y)) return;
+        // 새 시즌 준비로 시트가 비어 있을 때는 남아 있는 빈 팀기록 대신 보관본을 써요
+        rec[k] = (y === dy ? live.filter(r => yrOf(r['연도'])) : live).concat(rows.map(r => ({ ...r, '연도': y })));
+      } else { const have = new Set(live.map(gameOf)); rec[k] = rows.filter(r => !have.has(gameOf(r))).concat(live); }
+    });
+  });
 }
 
 /* ---------- 참석 체크 ---------- */
@@ -2060,8 +2086,8 @@ function trendSvg(games){
 function playerView(name){
   const m = state.data.members.find(x => x['이름'] === name) || {};
   const sb = recOf('seasonBat').find(r => r['이름'] === name), sp = recOf('seasonPit').find(r => r['이름'] === name);
-  const bats = recOf('boxBat').filter(r => r['이름'] === name && usRow(r) && dkey(r)).sort((a, b) => dkey(a).localeCompare(dkey(b)));
-  const pits = recOf('boxPit').filter(r => r['이름'] === name && usRow(r) && dkey(r)).sort((a, b) => dkey(a).localeCompare(dkey(b)));
+  const bats = recOf('boxBat').filter(r => r['이름'] === name && usRow(r) && dkey(r).startsWith(curYear() + '-')).sort((a, b) => dkey(a).localeCompare(dkey(b)));
+  const pits = recOf('boxPit').filter(r => r['이름'] === name && usRow(r) && dkey(r).startsWith(curYear() + '-')).sort((a, b) => dkey(a).localeCompare(dkey(b)));
   const T = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
   let h = `<div class="pd-top"><div><h2>${esc(name)}${m['번호'] ? ` <span class="muted" style="font-size:15px">#${esc(m['번호'])}</span>` : ''}</h2><div class="muted" style="font-size:13px">${[m['포지션'], m['투타'], m['비고']].filter(Boolean).map(esc).join(' · ')}</div></div><button class="pd-x" data-act="pd-close" aria-label="닫기">✕</button></div>`;
   if(sb && N(sb['타석']) > 0) h += `<h4>🏏 타자</h4><div class="pdtiles">${T(fmtStat('타율', sb['타율']), '타율')}${T(fmtStat('OPS', sb['OPS']), 'OPS')}${T(esc(sb['타점']), '타점')}${T(esc(sb['득점']), '득점')}${T(esc(sb['홈런']), '홈런')}${T(esc(sb['도루']), '도루')}</div>`;
