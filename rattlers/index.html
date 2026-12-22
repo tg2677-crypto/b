@@ -2685,7 +2685,7 @@ async function makeBriefCard(key){
     [g['장소'], wx].filter(Boolean).forEach(t => { y += 48; T(t, P, y, F(500, 30), '#C9D8CE', IW); });
     if(M){
       const pw = Math.round(IW * M.p), us = Math.round(M.p * 100);
-      head('⚖️ 예상 승부', `예상 스코어 ${M.su}:${M.so}${B.h.n ? ` · 상대 전적 ${B.h.w}승 ${B.h.l}패` : ' · 첫 만남'}`); y += 10;
+      head('⚖️ 예상 승부', `예상 스코어 ${M.su}:${M.so}${B.h.n ? ` · 상대 전적 ${B.h.w}승${B.h.d ? ' ' + B.h.d + '무' : ''} ${B.h.l}패` : ' · 첫 만남'}`); y += 10;
       x.fillStyle = '#1F7A4D'; x.fillRect(P, y, pw, 60); x.fillStyle = '#B3412E'; x.fillRect(P + pw, y, IW - pw, 60);
       T(`${CONFIG.TEAM_NAME} ${us}%`, P + 16, y + 41, F(800, 28), '#fff', Math.max(60, pw - 24)); T(`${100 - us}% ${g['상대팀']}`, W - P - 16, y + 41, F(800, 28), '#fff', Math.max(60, IW - pw - 24), 'right'); y += 60;
     }
