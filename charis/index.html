@@ -201,6 +201,7 @@ table.st tr.unq td{border-top:2px dashed var(--mute)}
 .kbo .kr .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .kbo .kr .n small{font-size:9px;font-weight:700;margin-left:3px;padding:0 3px;border-radius:3px;background:var(--loss);color:#fff;vertical-align:1px}
 .kbo .kr .n small.m{background:var(--draw)}
+.kbo .kr .n small.g{background:var(--amber);color:#1A1A12}
 .kbo .kr .a{font-size:11px;display:flex;align-items:center;gap:1px;color:#C9D8CE;text-align:right;white-space:nowrap}
 .kbo .kr.mine,.kbo .kr.mine:nth-child(even){background:rgba(245,184,46,.22);box-shadow:inset 3px 0 0 var(--amber)}
 .kbo .kr.mine .n{color:#fff}
@@ -474,6 +475,8 @@ nav svg{width:22px;height:22px}
 details.roster{margin-top:6px;font-size:14px}
 details.roster summary{cursor:pointer;color:var(--mute);min-height:34px;display:flex;align-items:center}
 .roster p{margin:4px 0;line-height:1.6}
+.guest-row{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid var(--line)}
+.guest-row .link{min-height:44px;padding:0 8px}
 .absent{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px;color:#fff;background:var(--loss);vertical-align:middle}
 .absent.m{background:var(--draw)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 32px);background:rgba(6,16,11,.94);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;z-index:15;display:none;text-align:center}
@@ -939,9 +942,10 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v79 · 지난 시즌 기록 보관해서 계속 보기';
+const BUILD = 'v80 · 용병도 참석·라인업에 넣기';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
-const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
+const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
+const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
 const TAB_LIST = [['schedule','일정'],['analysis','분석'],['lineup','라인업'],['record','기록'],['members','팀원']];
 const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TAB_ICON = {
@@ -1042,36 +1046,52 @@ function attendMap(){
   (state.data.attend || []).forEach(r => { (m[r.date] = m[r.date] || {})[r.name] = r.answer; });
   return m;
 }
+// 용병: 팀원 탭에 없는 이름으로 참석 탭에 들어온 사람. 그 경기에만 나와요
+const isMember = n => state.data.members.some(m => m['이름'] === n);
+const guestsOf = key => { const am = attendMap()[key] || {}; return Object.keys(am).filter(n => !isMember(n)); };
+// 그 경기에 뛸 수 있는 이름: 팀원 전체 + 불참이 아닌 용병
+const rosterNames = key => { const am = attendMap()[key] || {}; return state.data.members.map(m => m['이름']).filter(Boolean).concat(guestsOf(key).filter(n => am[n] !== '불참')); };
+const myName = () => isMember(state.me) ? state.me : state.guestMe;
+const GUEST_RE = /^[가-힣A-Za-z0-9 ]{2,12}$/;  // Apps Script의 GUEST_RE_와 같아야 해요
+const cleanName = raw => String(raw || '').trim().replace(/\s+/g, ' ');
+const sameName = (a, b) => a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
+function guestBox(key){
+  if(!(CONFIG.ATTEND_URL || state.demo) || !state.data.members.length) return '';
+  const am = attendMap()[key] || {}, gs = guestsOf(key);
+  return `<details class="roster guest" data-key="${key}"${state.openGuest.has(key) ? ' open' : ''}><summary>🙋 용병 추가${gs.length ? ` · ${gs.length}명` : ''}</summary>
+    <div class="who-row"><input class="who-input" type="text" maxlength="12" placeholder="용병 이름" autocomplete="off" enterkeyhint="done" aria-label="용병 이름" data-guest="${key}"><button class="who-ok" data-act="guest-add">참석 추가</button></div>
+    ${gs.map(n => `<div class="guest-row"><span><b>${esc(n)}</b> ${am[n]}</span><button class="link" data-act="guest-del" data-key="${key}" data-name="${esc(n)}" aria-label="${esc(n)} 용병 빼기">빼기</button></div>`).join('')}</details>`;
+}
 function attendBlock(g){
   const key = keyOf(g._d);
   const names = state.data.members.map(m => m['이름']).filter(Boolean);
   const map = attendMap()[key] || {};
   const groups = {'참석':[], '불참':[], '미정':[], '미응답':[]};
   names.forEach(n => groups[map[n] || '미응답'].push(n));
-  Object.keys(map).forEach(n => { if(!names.includes(n)) groups[map[n]].push(n); });
+  Object.keys(map).forEach(n => { if(!names.includes(n)) groups[map[n]].push(n + ' (용병)'); });
   const canRespond = !!(CONFIG.ATTEND_URL || state.demo) && names.length > 0;
   const total = groups['참석'].length + groups['불참'].length + groups['미정'].length;
   if(!canRespond && !total) return '';
   const sum = `<div class="sum"><span class="y">참석 ${groups['참석'].length}</span><span class="n">불참 ${groups['불참'].length}</span><span>미정 ${groups['미정'].length}</span><span>미응답 ${groups['미응답'].length}</span></div>`;
   let me = '';
   if(canRespond){
-    const who = names.includes(state.me) ? state.me : '';
+    const who = myName();
     me = who
-      ? `<div class="me">${esc(who)}님, 참석하시나요? <button class="link" data-act="change-me">이름 바꾸기</button></div>
+      ? `<div class="me">${esc(who)}님${names.includes(who) ? '' : ' (용병)'}, 참석하시나요? <button class="link" data-act="change-me">이름 바꾸기</button></div>
          <div class="rsvp-row">${ANSWERS.map(a => `<button class="rsvp ${ANS_CLS[a]}" aria-pressed="${map[who] === a}" data-act="rsvp" data-date="${key}" data-ans="${a}">${a}</button>`).join('')}</div>`
       : `<div class="me">내 이름을 먼저 입력해 주세요</div>
-         <div class="who-row"><input class="who-input" type="text" placeholder="이름 입력 (예: 홍길동)" autocomplete="off" enterkeyhint="done" aria-label="내 이름"><button class="who-ok" data-act="set-me">확인</button></div>`;
+         <div class="who-row"><input class="who-input" type="text" placeholder="이름 입력 (예: 홍길동)" autocomplete="off" enterkeyhint="done" aria-label="내 이름" data-attend="${key}"><button class="who-ok" data-act="set-me">확인</button></div>`;
   }
   const rosterRows = ['참석','불참','미정','미응답'].filter(k => groups[k].length)
     .map(k => `<p><strong>${k}</strong> ${groups[k].map(esc).join(', ')}</p>`).join('');
   const roster = rosterRows ? `<details class="roster" data-key="${key}"${state.openAttend.has(key) ? ' open' : ''}><summary>명단 보기</summary>${rosterRows}</details>` : '';
-  return `<div class="attend">${sum}${me}${roster}</div>`;
+  return `<div class="attend">${sum}${me}${roster}${canRespond ? guestBox(key) : ''}</div>`;
 }
 function attendFold(g){
   const inner = attendBlock(g);
   if(!inner) return '';
   const key = keyOf(g._d);
-  const mine = (attendMap()[key] || {})[state.me];
+  const mine = (attendMap()[key] || {})[myName()];
   return `<details class="att-fold" data-key="${key}"${state.openFold.has(key) ? ' open' : ''}><summary><span>참석 체크${mine ? ` · 내 응답 ${esc(mine)}` : ''}</span></summary>${inner}</details>`;
 }
 let toastTimer;
@@ -1080,7 +1100,7 @@ function toast(msg, ms = 2500){
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
 }
 async function sendAttend(date, name, answer){
-  const body = JSON.stringify({date, name, answer});
+  const body = JSON.stringify(isMember(name) ? {date, name, answer} : {date, name, answer, guest: true});
   try{
     const res = await fetch(CONFIG.ATTEND_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body});
     const j = await res.json();
@@ -1093,37 +1113,70 @@ async function sendAttend(date, name, answer){
     return false;
   }
 }
-function setMe(raw){
+function setMe(raw, attendKey){
   const q = String(raw || '').replace(/\s+/g, '');
   if(!q){ toast('이름을 입력해 주세요'); return; }
   const names = state.data.members.map(m => m['이름']).filter(Boolean);
   const hit = names.find(n => n.replace(/\s+/g, '') === q);
+  if(!hit && attendKey){ // 참석 체크에서 명단에 없는 이름을 넣으면 용병으로 응답할지 물어봐요
+    const name = cleanName(raw);
+    if(!GUEST_RE.test(name)){ toast('이름은 한글·영문·숫자 2~12자로 입력해 주세요', 4000); return; }
+    state.pending = {type:'guest-me', name};
+    openConfirm(`<strong>${esc(name)}</strong>님은 팀원 명단에 없어요.<br><strong>용병</strong>으로 참석 체크를 할까요?<br><span class="muted" style="font-size:13px">팀원이라면 취소하고 시트에 적힌 이름으로 입력해 주세요.</span>`);
+    return;
+  }
   if(!hit){ toast('팀원 명단에 없는 이름이에요. 시트에 적힌 이름과 똑같이 입력해 주세요', 4000); return; }
-  state.me = hit; try{ localStorage.setItem(ME_KEY, hit); }catch(e){}
+  state.me = hit; state.guestMe = ''; try{ localStorage.setItem(ME_KEY, hit); localStorage.removeItem(GUEST_KEY); }catch(e){}
   render(); toast(`${hit}님, 반갑습니다`);
 }
-function askRsvp(date, ans){
-  const name = state.me; if(!name) return;
-  if(((attendMap()[date] || {})[name]) === ans){ toast(`이미 “${ans}”으로 응답했어요`); return; }
-  state.pending = {date, ans};
-  document.getElementById('confirmText').innerHTML =
-    `<strong>${esc(name)}</strong>님,<br>${fmtDate(parseDate(date))} 경기에<br><strong>“${esc(ans)}”</strong>으로 응답할까요?`;
+function openConfirm(html){
+  document.getElementById('confirmText').innerHTML = html;
   const box = document.getElementById('confirm'); box.classList.add('on'); box.querySelector('.cancel').focus();
 }
+function setGuestMe(name){
+  state.guestMe = name; state.me = ''; try{ localStorage.setItem(GUEST_KEY, name); localStorage.removeItem(ME_KEY); }catch(e){}
+  render(); toast(`${name}님, 반갑습니다. 참석 여부를 눌러 주세요`, 3500);
+}
+function addGuest(key, raw){
+  const name = cleanName(raw);
+  if(!name){ toast('용병 이름을 입력해 주세요'); return; }
+  if(!GUEST_RE.test(name)){ toast('이름은 한글·영문·숫자 2~12자로 입력해 주세요', 4000); return; }
+  if(state.data.members.some(m => sameName(m['이름'] || '', name))){ toast(`${name}님은 팀원이에요. 팀원 이름으로 참석 체크해 주세요`, 4000); return; }
+  const am = attendMap()[key] || {}, old = guestsOf(key).find(n => sameName(n, name));
+  if(old && am[old] === '참석'){ toast(`${old}님은 이미 참석으로 들어가 있어요`); return; }
+  state.openGuest.add(key);
+  if(state.build && state.build.key === key) state.build.pool = 'att';
+  saveAttend(key, old || name, '참석', `용병 ${old || name}님을 참석에 넣었어요`);
+}
+function askGuestDel(key, name){
+  state.pending = {type:'guest-del', key, name};
+  openConfirm(`용병 <strong>${esc(name)}</strong>님을<br>${fmtDate(parseDate(key))} 경기에서 뺄까요?`);
+}
+function askRsvp(date, ans){
+  const name = myName(); if(!name) return;
+  if(((attendMap()[date] || {})[name]) === ans){ toast(`이미 “${ans}”으로 응답했어요`); return; }
+  state.pending = {date, ans};
+  openConfirm(`<strong>${esc(name)}</strong>님,<br>${fmtDate(parseDate(date))} 경기에<br><strong>“${esc(ans)}”</strong>으로 응답할까요?`);
+}
 function closeConfirm(){ document.getElementById('confirm').classList.remove('on'); state.pending = null; }
-async function rsvp(date, answer){
-  const name = state.me; if(!name) return;
-  state.data.attend = (state.data.attend || []).filter(r => !(r.date === date && r.name === name)).concat({date, name, answer});
-  render();
+function rsvp(date, answer){ const name = myName(); if(name) saveAttend(date, name, answer, '저장했어요'); }
+// 참석 탭에 저장. answer가 '취소'면 용병 줄을 지워요
+async function saveAttend(date, name, answer, okMsg){
+  const del = answer === '취소';
+  state.data.attend = (state.data.attend || []).filter(r => !(r.date === date && r.name === name)).concat(del ? [] : {date, name, answer});
+  if(del && state.build && state.build.key === date && slotOf(name)) bdRemove(slotOf(name));
+  rerenderKeepScroll();
   if(state.demo){ toast('미리보기라 저장은 되지 않아요'); return; }
   toast('저장 중…', 10000);
   try{
-    if(await sendAttend(date, name, answer)){ toast('저장했어요'); writeCache(state.data); return; }
+    if(await sendAttend(date, name, answer)){ toast(okMsg); writeCache(state.data); return; }
     for(let i = 0; i < 4; i++){
       await new Promise(r => setTimeout(r, 2000));
-      const fresh = cleanAttend(await loadTab(CONFIG.ATTEND_TAB).catch(() => []));
-      if(fresh.some(r => r.date === date && r.name === name && r.answer === answer)){
-        state.data.attend = fresh; render(); writeCache(state.data); toast('저장했어요'); return;
+      const raw = await loadTab(CONFIG.ATTEND_TAB).catch(() => null);
+      if(!raw) continue;
+      const fresh = cleanAttend(raw), row = fresh.find(r => r.date === date && r.name === name);
+      if(del ? !row : row && row.answer === answer){
+        state.data.attend = fresh; rerenderKeepScroll(); writeCache(state.data); toast(okMsg); return;
       }
     }
     toast('저장이 확인되지 않았어요. 잠시 뒤 새로고침으로 확인해 주세요', 5000);
@@ -1942,7 +1995,7 @@ function seasonReport(){
     ['💨 도루왕', best1(bat, '도루', () => true), '도루'], ['💥 홈런왕', best1(bat, '홈런', () => true), '홈런'], ['⚾ 다승왕', best1(pit, '승', () => true), '승'],
     ['🔪 탈삼진왕', best1(pit, '삼진', () => true), '삼진'], ['🛡️ 방어율왕', best1(pit, 'ERA', r => innNum(r['이닝']) >= minInn, true), 'ERA']
   ].filter(x => x[1]);
-  const cnt = {}; (state.data.attend || []).forEach(r => { if(r.answer === '참석' && String(r.date).startsWith(y)) cnt[r.name] = (cnt[r.name] || 0) + 1; });
+  const cnt = {}; (state.data.attend || []).forEach(r => { if(r.answer === '참석' && isMember(r.name) && String(r.date).startsWith(y)) cnt[r.name] = (cnt[r.name] || 0) + 1; });
   const att = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
   const mvp = Object.keys(mvps).sort((a, b) => mvps[b] - mvps[a])[0];
   // 시즌 팀 누적 기록
@@ -2034,7 +2087,7 @@ function awardsView(){
   h += awardCard('🛡️ 방어율왕', `${minInn}이닝 이상`, top(pit, 'ERA', r => innNum(r['이닝']) >= minInn, true), v => v.toFixed(2));
   const ps = predStats(); h += awardCard('🔮 예측왕', '족집게 3점 · 승패 적중 1점', Object.keys(ps).map(n => ({ n, v: ps[n].exact * 3 + (ps[n].win - ps[n].exact) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v), v => v + '점');
   h += awardCard('🎖️ 배지 수집왕', '획득한 배지 수', state.data.members.map(m => m['이름']).filter(Boolean).map(n => ({ n, v: badgeCount(n) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v), v => v + '개');
-  const cnt = {}; (state.data.attend || []).forEach(r => { if(r.answer === '참석' && String(r.date).startsWith(curYear())) cnt[r.name] = (cnt[r.name] || 0) + 1; });
+  const cnt = {}; (state.data.attend || []).forEach(r => { if(r.answer === '참석' && isMember(r.name) && String(r.date).startsWith(curYear())) cnt[r.name] = (cnt[r.name] || 0) + 1; });
   h += awardCard('📅 출석왕', '참석 응답 횟수', Object.keys(cnt).map(n => ({ n, v: cnt[n] })).sort((a, b) => b.v - a.v), v => v + '회');
   h += `</div>`;
   const opps = {}; gamesOf().filter(g => String(g._d.getFullYear()) === curYear()).forEach(g => { const r = resultInfo(g); if(!r) return; const k = normT(g['상대팀']); const o = opps[k] = opps[k] || { name: g['상대팀'], w: 0, l: 0, d: 0 }; if(r.cls === 'win') o.w++; else if(r.cls === 'loss') o.l++; else o.d++; });
@@ -3077,7 +3130,7 @@ function briefThreats(D){
   });
 }
 function briefPool(key){
-  const am = attendMap()[key] || {}, names = state.data.members.map(m => m['이름']).filter(Boolean);
+  const am = attendMap()[key] || {}, names = rosterNames(key);
   const yes = names.filter(n => am[n] === '참석'), maybe = names.filter(n => am[n] === '참석' || am[n] === '미정');
   if(yes.length >= 9) return { pool: yes, basis: `참석 ${yes.length}명 기준` };
   if(maybe.length >= 9) return { pool: maybe, basis: `참석·미정 ${maybe.length}명 기준` };
@@ -3407,7 +3460,7 @@ function viewLineupView(){
   const posShort = raw => { const k = POS_KEY[String(raw || '').trim().toUpperCase()] || POS_KEY[String(raw || '').trim()]; return k ? (SLOT_LABEL[k] || k) : esc(raw || ''); };
   const form = n => { const g = recOf('boxBat').filter(r => r['이름'] === n && usRow(r) && dkey(r) && N(r['타수']) + N(r['볼넷']) > 0).sort((a, b) => dkey(b).localeCompare(dkey(a))).slice(0, 3); if(g.length < 2) return ''; const h = g.reduce((a, r) => a + N(r['안타']), 0), ab = g.reduce((a, r) => a + N(r['타수']), 0); return h >= 4 || (ab && h / ab >= .5) ? '🔥' : h === 0 && ab >= 4 ? '🧊' : ''; };
   const avg = n => { const r = batRowOf(n); return r && N(r['타석']) > 0 ? fmtStat('타율', r['타율']) : '-'; };
-  const tag = n => am[n] === '불참' ? '<small>불참</small>' : am[n] === '미정' ? '<small class="m">미정</small>' : '';
+  const tag = n => am[n] === '불참' ? '<small>불참</small>' : am[n] === '미정' ? '<small class="m">미정</small>' : am[n] && !isMember(n) ? '<small class="g">용병</small>' : '';
   const board = `<div class="kbo" role="table" aria-label="타순표"><div class="kh">${esc(CONFIG.TEAM_NAME)} 선발 라인업<span>타율</span></div>${bats.map(r => `<div class="kr ${r['이름'] === state.me ? 'mine' : ''}" role="row"><span class="o">${esc(r['타순'])}</span><span class="p">${posShort(r['포지션'])}</span><span class="n">${esc(r['이름'])}${tag(r['이름'])}</span><span class="a">${form(r['이름'])}${avg(r['이름'])}</span></div>`).join('')}__SPROW__</div>`;
   const pRow = rows.find(r => (POS_KEY[String(r['포지션'] || '').trim()] || POS_KEY[String(r['포지션'] || '').trim().toUpperCase()]) === 'P');
   let sp = '';
@@ -3488,7 +3541,7 @@ function autoAssign(names){
 }
 function poolNames(key, mode){
   const am = attendMap()[key] || {};
-  const names = state.data.members.map(m => m['이름']).filter(Boolean);
+  const names = rosterNames(key);
   if(mode === 'att') return names.filter(n => am[n] === '참석' || am[n] === '미정');
   return names;
 }
@@ -3732,7 +3785,7 @@ async function bdCopy(){
   try{ await navigator.clipboard.writeText(t); toast('복사했어요. 단톡방에 붙여넣기 하세요'); }
   catch(e){ const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast('복사했어요'); }catch(_){ toast('복사에 실패했어요'); } ta.remove(); }
 }
-const statLine = n => { const r = batRowOf(n); return r && N(r['타석']) > 0 ? `${fmtStat('타율', r['타율'])} · OPS ${fmtStat('OPS', r['OPS'])}` : '기록 없음'; };
+const statLine = n => { const r = batRowOf(n); return r && N(r['타석']) > 0 ? `${fmtStat('타율', r['타율'])} · OPS ${fmtStat('OPS', r['OPS'])}` : isMember(n) ? '기록 없음' : '용병'; };
 function viewBuilder(){
   initBuild();
   const b = state.build, am = attendMap()[b.key] || {}, games = gamesOf();
@@ -3772,6 +3825,7 @@ function viewBuilder(){
     <div class="cands" id="bd-pool">${candHtml}</div>
     ${(() => { const nr = state.data.members.map(m => m['이름']).filter(n => n && !am[n]); return nr.length && (CONFIG.ATTEND_URL || state.demo) ? `<details class="bd-noresp" style="margin-top:10px"><summary style="font-size:13px;font-weight:700;cursor:pointer">✋ 미응답 ${nr.length}명 · 대신 참석 처리하기</summary><p class="muted" style="font-size:12px;margin:6px 0">누르면 그 팀원을 <b>참석</b>으로 시트에 기록하고 후보에 넣어요. 다시 누르면 취소돼요.</p><div class="cands">${nr.map(n => `<div class="cand" data-act="bd-attend" data-name="${esc(n)}">${esc(n)}</div>`).join('')}</div></details>` : ''; })()}
     ${(() => { const mk = (state.build && state.build.manual) || []; const on = mk.filter(n => am[n] === '참석'); return on.length ? `<div class="muted" style="font-size:12px;margin-top:6px">✋ 대신 참석 처리: ${on.map(n => `${esc(n)} <button class="bd-btn" data-act="bd-unattend" data-name="${esc(n)}" style="padding:1px 6px">취소</button>`).join(' ')}</div>` : ''; })()}
+    ${guestBox(b.key)}
     <h2 style="margin-top:18px">타순 <span class="muted" style="font-size:13px">${b.order.length}명</span></h2>${orderHtml}${b.slots.DH && b.slots.P ? `<div class="bo" style="opacity:.75"><div class="no">투</div><div class="nm">${esc(b.slots.P)}<small>투수 · 지타 사용으로 타순에서 제외</small></div></div>` : ''}
     <div class="bd-bar" style="margin-top:10px"><button class="hot" data-act="bd-save">☁️ 시트에 저장</button><button data-act="bd-lock">🔒 잠그기</button><button class="hot" data-act="bd-copy">📤 복사하기 (단톡방용)</button></div>
     <p class="muted" style="font-size:12px">작업 중인 라인업은 이 기기에 자동 저장돼요. “시트에 저장”을 누르면 팀원 모두의 “라인업 보기”에 반영돼요.</p>`;
@@ -3965,16 +4019,19 @@ document.addEventListener('click', e => {
   }
   else if(act === 'close-photo'){ document.getElementById('lightbox').classList.remove('on'); }
   else if(act === 'rsvp'){ askRsvp(el.dataset.date, el.dataset.ans); }
-  else if(act === 'set-me'){ setMe(el.parentElement.querySelector('input').value); }
-  else if(act === 'confirm-ok'){ const p = state.pending, pv = (document.getElementById('pwin') || {}).value; closeConfirm(); if(p) (p.type === 'pw' ? bdCheckPw(pv) : p.type === 'lineup' ? bdSave() : rsvp(p.date, p.ans)); }
+  else if(act === 'set-me'){ const i = el.parentElement.querySelector('input'); setMe(i.value, i.dataset.attend); }
+  else if(act === 'guest-add'){ const i = el.parentElement.querySelector('input'); addGuest(i.dataset.guest, i.value); }
+  else if(act === 'guest-del'){ askGuestDel(el.dataset.key, el.dataset.name); }
+  else if(act === 'confirm-ok'){ const p = state.pending, pv = (document.getElementById('pwin') || {}).value; closeConfirm(); if(p) (p.type === 'pw' ? bdCheckPw(pv) : p.type === 'lineup' ? bdSave() : p.type === 'guest-me' ? setGuestMe(p.name) : p.type === 'guest-del' ? saveAttend(p.key, p.name, '취소', `용병 ${p.name}님을 뺐어요`) : rsvp(p.date, p.ans)); }
   else if(act === 'confirm-cancel'){ closeConfirm(); }
-  else if(act === 'change-me'){ state.me = ''; try{ localStorage.removeItem(ME_KEY); }catch(e){} render(); }
+  else if(act === 'change-me'){ state.me = ''; state.guestMe = ''; try{ localStorage.removeItem(ME_KEY); localStorage.removeItem(GUEST_KEY); }catch(e){} render(); }
 });
 document.getElementById('confirm').addEventListener('click', e => { if(e.target.id === 'confirm') closeConfirm(); });
 document.addEventListener('toggle', e => {
   const d = e.target;
   if(!d.classList) return;
-  if(d.classList.contains('roster')) d.open ? state.openAttend.add(d.dataset.key) : state.openAttend.delete(d.dataset.key);
+  if(d.classList.contains('guest')) d.open ? state.openGuest.add(d.dataset.key) : state.openGuest.delete(d.dataset.key);
+  else if(d.classList.contains('roster')) d.open ? state.openAttend.add(d.dataset.key) : state.openAttend.delete(d.dataset.key);
   else if(d.classList.contains('box')) d.open ? state.openBox.add(d.dataset.key) : state.openBox.delete(d.dataset.key);
   else if(d.classList.contains('att-fold')) d.open ? state.openFold.add(d.dataset.key) : state.openFold.delete(d.dataset.key);
 }, true);
@@ -3990,7 +4047,7 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => {
   if(e.key === 'Escape'){ document.getElementById('lightbox').classList.remove('on'); closeConfirm(); closePlayer(); closeBigField(); pbClose(); }
   if(e.key === 'Enter' && e.target.id === 'pwin'){ const v = e.target.value; closeConfirm(); bdCheckPw(v); }
-  else if(e.key === 'Enter' && e.target.classList && e.target.classList.contains('who-input')) setMe(e.target.value);
+  else if(e.key === 'Enter' && e.target.classList && e.target.classList.contains('who-input')){ const i = e.target; i.dataset.guest ? addGuest(i.dataset.guest, i.value) : setMe(i.value, i.dataset.attend); }
 });
 // 키보드·화면 읽기: 버튼이 아닌 누름 요소(data-act)도 Tab으로 가서 Enter·스페이스로 누를 수 있게
 const A11Y_SKIP = /^(fbig-bg|pd-bg|close-photo)$/;

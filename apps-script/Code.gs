@@ -12,6 +12,9 @@ const LINEUP_PASSWORD = '여기에-비밀번호';  // 실제 비밀번호는 저
 const SHEET_NAME = '참석';
 const HEADERS = ['날짜', '이름', '응답', '기록시각'];
 const ANSWERS = ['참석', '불참', '미정'];
+// 용병(팀원 탭에 없는 사람): 페이지가 guest: true로 보내면 그 경기 참석에만 넣어요
+const GUEST_RE_ = /^[가-힣A-Za-z0-9 ]{2,12}$/;
+const GUEST_MAX_ = 15;  // 한 경기에 넣을 수 있는 용병 수
 
 function getAttendSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -49,15 +52,19 @@ function doPost(e) {
     const answer = String(d.answer || '').trim();
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return out_({ ok: false, error: '날짜 형식이 올바르지 않아요' });
-    if (ANSWERS.indexOf(answer) < 0) return out_({ ok: false, error: '응답 값이 올바르지 않아요' });
+    const cancel = d.guest === true && answer === '취소';  // 용병 빼기: 줄을 지워요
+    if (!cancel && ANSWERS.indexOf(answer) < 0) return out_({ ok: false, error: '응답 값이 올바르지 않아요' });
 
-    // 팀원 탭에 있는 이름만 받아요
+    // 팀원 탭에 있는 이름과, 용병으로 보낸 이름만 받아요
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const mem = ss.getSheetByName('팀원');
     const names = mem && mem.getLastRow() > 1
       ? mem.getRange(2, 1, mem.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).trim(); })
       : [];
-    if (names.indexOf(name) < 0) return out_({ ok: false, error: '팀원 명단에 없는 이름이에요' });
+    const member = names.indexOf(name) >= 0;
+    if (!member && d.guest !== true) return out_({ ok: false, error: '팀원 명단에 없는 이름이에요' });
+    if (!member && !GUEST_RE_.test(name)) return out_({ ok: false, error: '용병 이름은 한글·영문·숫자 2~12자로 적어 주세요' });
+    if (member && cancel) return out_({ ok: false, error: '팀원은 뺄 수 없어요' });
 
     const sh = getAttendSheet_();
     const last = sh.getLastRow();
@@ -68,6 +75,8 @@ function doPost(e) {
         if (String(vals[i][0]).trim() === date && String(vals[i][1]).trim() === name) { row = i + 2; break; }
       }
     }
+    if (cancel) { if (row) sh.deleteRow(row); return out_({ ok: true }); }
+    if (!row && !member && attendNames_(date).filter(function (n) { return names.indexOf(n) < 0; }).length >= GUEST_MAX_) return out_({ ok: false, error: '한 경기에 용병은 ' + GUEST_MAX_ + '명까지예요' });
     if (!row) row = last + 1;
     const now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
     sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[date, name, answer, now]]);
@@ -77,6 +86,14 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// 그 날짜 참석 탭에 있는 이름들 (용병 포함)
+function attendNames_(date) {
+  const sh = getAttendSheet_(), last = sh.getLastRow();
+  return last > 1
+    ? sh.getRange(2, 1, last - 1, 2).getValues().filter(function (r) { return String(r[0]).trim() === date; }).map(function (r) { return String(r[1]).trim(); })
+    : [];
 }
 
 function doGet() { return out_({ ok: true, msg: '참석 체크 주소가 정상 동작 중이에요' }); }
@@ -99,10 +116,11 @@ function saveLineup_(d) {
   const names = mem && mem.getLastRow() > 1
     ? mem.getRange(2, 1, mem.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).trim(); })
     : [];
+  const going = attendNames_(date);  // 참석에 넣은 용병도 라인업에 쓸 수 있어요
   const out = [];
   for (let i = 0; i < rows.length; i++) {
     const nm = String(rows[i].name || '').trim();
-    if (names.indexOf(nm) < 0) return out_({ ok: false, error: '팀원 명단에 없는 이름이 있어요: ' + nm });
+    if (names.indexOf(nm) < 0 && going.indexOf(nm) < 0) return out_({ ok: false, error: '팀원·용병 명단에 없는 이름이 있어요: ' + nm });
     const ord = String(rows[i].order).trim() === '-' ? '-' : (Number(rows[i].order) || (i + 1));   // '-' = 타순 없음(지타 사용 시 투수)
     out.push([date, ord, nm, String(rows[i].pos || '').trim(), '']);
   }
