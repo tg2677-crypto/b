@@ -731,6 +731,13 @@ table.wpt td.dn{color:var(--loss)}
 .ta-row:last-child,.ta-inn:last-of-type{border-bottom:0}
 .ta-row b{white-space:nowrap;font-size:15px}
 .ta-row span small{display:block}
+/* 경기 영상 (v82) */
+.gvid{position:relative;display:block;width:100%;margin:10px 0;padding:0;border:0;border-radius:var(--r-md);overflow:hidden;background:var(--board);aspect-ratio:16/9;cursor:pointer;text-align:left}
+.gvid img{width:100%;height:100%;object-fit:cover;display:block}
+.gvid span{position:absolute;inset:auto 0 0;padding:28px 12px 10px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.gvid b{display:block;font-size:16px;font-weight:700}
+.gvid small{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gvid-play{display:block;width:100%;margin-top:10px;aspect-ratio:16/9;border-radius:var(--r-md);background:#000}
 </style>
 </head>
 <body>
@@ -945,7 +952,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v81 · 예정 경기가 없을 때 우리 팀 분석·시즌 돌아보기';
+const BUILD = 'v82 · 경기 결과 3D 영상';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
@@ -986,6 +993,7 @@ async function load(){
   }
   try{
     const recKeys = Object.keys(CONFIG.REC_TABS);
+    const vids = fetch('videos/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => (state.data && state.data.videos) || {}); // 경기 영상 목록 (.github/workflows/videos.yml이 만들어요)
     const [members, schedule, lineup, attendRaw, votes, preds, opp, oppRecent, goals, ...recRows] = await Promise.all([
       ...Object.values(CONFIG.TABS).map(n => loadTab(n)),
       loadTab(CONFIG.ATTEND_TAB).catch(() => []),
@@ -999,7 +1007,7 @@ async function load(){
     const rec = {}; recKeys.forEach((k, i) => rec[k] = recRows[i] || []);
     // 날짜·상대팀이 빈 줄(예: 이닝스코어의 상대팀 줄)은 바로 위 줄 값을 이어받아요
     Object.values(rec).forEach(rows => { let prev = null; rows.forEach(r => { if(!('날짜' in r)) return; if(!String(r['날짜'] || '').trim() && prev){ r['날짜'] = prev['날짜']; if(!String(r['상대팀'] || '').trim()) r['상대팀'] = prev['상대팀']; } else prev = r; }); }); // fillDown
-    state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, goals, rec}; await addPastSeasons(rec); applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
+    state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, goals, rec, videos: await vids}; await addPastSeasons(rec); applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
     writeCache(state.data);
     loadPitExt();
   }catch(e){
@@ -1388,6 +1396,20 @@ function pbBuild(g){
   steps.push({ inn: n, half: '', who: '', text: `경기 종료 — ${CONFIG.TEAM_NAME} ${score.us} : ${score.th} ${esc(g['상대팀'])} · ${res}`, bases: [null, null, null], outs: 3, score: { ...score }, end: true });
   return { g, key, steps, away };
 }
+/* ---------- 경기 영상 (블렌더) ---------- */
+const videoOf = key => ((state.data && state.data.videos) || {})[key];
+const videoSrc = (key, ext) => `videos/${key}.${ext}?v=${encodeURIComponent(videoOf(key).v)}`;
+function videoBtn(key){
+  const v = videoOf(key); if(!v) return '';
+  return `<button class="gvid" data-act="pb-video" data-key="${esc(key)}"><img loading="lazy" src="${videoSrc(key, 'jpg')}" alt=""><span><b>▶ 경기 영상 보기</b><small>${esc(v.title)}</small></span></button>`;
+}
+function videoOpen(key){
+  const v = videoOf(key); if(!v) return;
+  pbClose(); state.pb = null;
+  document.getElementById('pbBody').innerHTML = `<div class="pd-top"><div><h2 style="font-size:18px">🎬 경기 영상</h2><div class="muted" style="font-size:12px">${fmtDate(parseDate(key))} vs ${esc(v.opp)} · 기록을 바탕으로 만든 3D 영상</div></div><button class="pd-x" data-act="pb-close" aria-label="닫기">✕</button></div>
+    <video class="gvid-play" src="${videoSrc(key, 'mp4')}" poster="${videoSrc(key, 'jpg')}" controls playsinline autoplay></video><p class="muted" style="font-size:13px;margin:8px 0 0">${esc(v.title)}</p>`;
+  document.getElementById('pb').classList.add('on');
+}
 function pbOpen(key){
   const g = gamesOf().find(x => keyOf(x._d) === key); const P = g && pbBuild(g); if(!P){ toast('다시보기에 필요한 타석 기록이 없어요'); return; }
   state.pb = { ...P, i: 0, playing: false, speed: 1, T: null };
@@ -1398,7 +1420,7 @@ function pbOpen(key){
     if(!ok || !window.THREE){ Q.flat = true; pbRender(); return; }
     try{ Q.T = p3Init(el); Q.T.camMode = Q.cam || 'auto'; Q.T.onFree = () => { if(state.pb === Q){ Q.cam = 'free'; pbRender(); } }; p3Setup(Q, Q.steps[Q.i]); Q.T.loop(); }catch(e){ Q.flat = true; pbRender(); } });
 }
-function pbClose(){ pbStop(); const b = document.getElementById('pb'); if(b) b.classList.remove('on'); if(state.pb && state.pb.T){ try{ state.pb.T.r.dispose(); }catch(e){} } }
+function pbClose(){ pbStop(); const vd = document.querySelector('#pbBody video'); if(vd){ vd.pause(); vd.remove(); } const b = document.getElementById('pb'); if(b) b.classList.remove('on'); if(state.pb && state.pb.T){ try{ state.pb.T.r.dispose(); }catch(e){} } }
 function pbStop(){ if(state.pb){ state.pb.playing = false; clearTimeout(state.pb.timer); } }
 function pbStep(dir){ // 한 칸 이동 + 3D 애니메이션, 걸리는 시간(ms) 돌려줘요
   const P = state.pb; const prev = P.steps[P.i]; P.i = Math.max(0, Math.min(P.steps.length - 1, P.i + dir)); const s = P.steps[P.i];
@@ -1434,8 +1456,9 @@ function pbRender(){
     <div class="muted" style="font-size:11px;margin-top:8px">타석 결과와 이닝 점수로 재구성한 화면이에요. 수비 위치·주자 진루·득점 타이밍은 추정이라 실제와 다를 수 있어요 (이닝 득점은 기록과 같게 맞췄어요). 수비수 이름은 박스스코어 포지션 기준이고, 볼카운트는 기록에 없어 결과에 맞게 만든 거예요. 3D 화면은 좌우로 밀면 돌아가고 두 손가락으로 확대돼요.</div>`;
 }
 function pbAct(act, el){
-  const P = state.pb; if(!P) return;
   if(act === 'pb-close'){ pbClose(); return; }
+  if(act === 'pb-video'){ videoOpen(el.dataset.key); return; }
+  const P = state.pb; if(!P) return;
   if(act === 'pb-play'){ P.playing = !P.playing; if(P.playing){ if(P.i >= P.steps.length - 1){ P.i = 0; if(P.T) p3Setup(P, P.steps[0]); } pbRender(); P.timer = setTimeout(pbTick, 400); } else { clearTimeout(P.timer); pbRender(); } return; }
   if(act === 'pb-cam'){ P.cam = (P.cam || 'auto') === 'auto' ? 'high' : 'auto'; if(P.T) P.T.camMode = P.cam; pbRender(); return; }
   if(act === 'pb-speed'){ P.speed = P.speed === 1 ? 2 : P.speed === 2 ? .5 : 1; pbRender(); return; }
@@ -3309,7 +3332,7 @@ function bestGameHtml(){
   const r = resultInfo(o.g), why = o.down ? `${o.down}점 차로 뒤지다 뒤집은 경기예요` : o.gap ? `${o.gap}점 차 ${o.win ? '승리였어요' : '승부였어요'}` : '끝까지 승부가 안 난 경기예요';
   return `<article class="card game ${r.cls} bestg"><h3>⭐ ${defYear()} 명경기</h3><div class="row"><div><div class="date">${fmtDate(o.g._d)}</div><div class="opp">vs ${esc(o.g['상대팀'])}</div><p>${why}</p></div>
     <div style="text-align:right"><span class="badge ${r.cls}">${esc(r.label)}</span><div class="score">${o.s.us} : ${o.s.them}</div></div></div>
-    <button class="sharebtn" data-act="pb-open" data-key="${o.key}">▶ 경기 다시보기</button></article>`;
+    ${videoBtn(o.key)}<button class="sharebtn" data-act="pb-open" data-key="${o.key}">▶ 경기 다시보기</button></article>`;
 }
 
 function viewAnalysis(){
@@ -3425,6 +3448,7 @@ function viewSchedule(){
         <div style="text-align:right">${r ? `<span class="badge ${r.cls}">${esc(r.label)}</span>` : ''}
         ${g['점수'] ? `<div class="score">${esc(scoreText(g['점수']))}</div>` : ''}</div></div>
         ${g['장소'] ? `<div class="date">${placeHtml(g)}</div>` : ''}
+        ${videoBtn(keyOf(g._d))}
         ${hasBox(keyOf(g._d)) ? boxView(g) : ''}
         ${mvpBlock(g)}
         ${predResultLine(g)}
