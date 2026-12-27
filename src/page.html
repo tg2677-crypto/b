@@ -710,6 +710,27 @@ table.wpt td.dn{color:var(--loss)}
 .bf-lu i{font-style:normal;font-weight:700;text-align:center;color:var(--chip-on)}
 .bf-lu span,.bf-lu small{color:var(--mute);font-size:12px}
 @media (prefers-color-scheme:dark){.bf-lu i{color:var(--amber)}}
+/* 예정 경기가 없을 때: 우리 팀 분석 · 시즌 돌아보기 */
+.board .ssn{margin:4px 0 6px;font-size:34px;font-weight:800;line-height:1.15;letter-spacing:-.03em;color:var(--amber);font-variant-numeric:tabular-nums}
+.board.season{margin-bottom:12px}
+.tana:first-child{margin-top:14px}
+.tana h3,.bestg h3{margin:0 0 6px;font-size:16px}
+.tana p,.bestg p{margin:0;font-size:14px;line-height:1.6}
+.tana small{color:var(--mute);font-size:12px;font-weight:400}
+.tana > small{display:block;margin-top:10px}
+.ta-leg{display:flex;gap:14px;margin:12px 0 4px;font-size:13px}
+.ta-leg span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:var(--win)}
+.ta-leg .th::before{background:var(--loss)}
+.ta-inn{display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.ta-inn > div{display:grid;grid-template-columns:1fr 32px;gap:3px 10px;align-items:center}
+.ta-inn b{text-align:right;font-size:13px;line-height:1.3}
+.ta-bar{display:block;height:10px}
+.ta-bar i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--win)}
+.ta-bar.th i{background:var(--loss)}
+.ta-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.ta-row:last-child,.ta-inn:last-of-type{border-bottom:0}
+.ta-row b{white-space:nowrap;font-size:15px}
+.ta-row span small{display:block}
 </style>
 </head>
 <body>
@@ -924,7 +945,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v80 · 용병도 참석·라인업에 넣기';
+const BUILD = 'v81 · 예정 경기가 없을 때 우리 팀 분석·시즌 돌아보기';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
@@ -3227,10 +3248,74 @@ async function shareBrief(key){
 }
 
 /* ---------- 화면: 분석 ---------- */
+/* ---------- 예정 경기가 없을 때: 우리 팀 분석 · 시즌 돌아보기 ---------- */
+// 기록이 있는 마지막 연도의 경기마다 이닝 점수를 붙여요 (이닝스코어가 없는 경기는 inn이 없어요)
+function offGames(){
+  const y = defYear(), rows = {};
+  recOf('innings').forEach(r => { const k = dkey(r); if(k) (rows[k] = rows[k] || {})[usRow(r) ? 'us' : 'th'] = r; });
+  return gamesOf().filter(g => String(g._d.getFullYear()) === y && resultInfo(g)).sort((a, b) => a._d - b._d).map(g => {
+    const key = keyOf(g._d), r = rows[key], o = { g, key, res: resultInfo(g).cls };
+    // 몰수·부전승처럼 이닝 점수가 하나도 없는 경기는 빼요
+    const played = x => Array.from({ length: 12 }, (_, i) => x[(i + 1) + '회']).some(v => String(v ?? '').trim() !== '');
+    if(r && r.us && r.th && played(r.us) && played(r.th)){
+      const line = x => Array.from({ length: 12 }, (_, i) => N(x[(i + 1) + '회']));
+      o.inn = { us: line(r.us), th: line(r.th), e: String(r.us['E'] ?? '') === '' ? null : N(r.us['E']), away: String(g['선후공'] || r.us['선후공'] || '').includes('선') };
+    }
+    return o;
+  });
+}
+const wdl = list => { const c = k => list.filter(o => o.res === k).length; return `${c('win')}승 ${c('loss')}패${c('draw') ? ` ${c('draw')}무` : ''}`; };
+function teamAnaHtml(){
+  const all = offGames(), gs = all.filter(o => o.inn); if(!gs.length) return '';
+  const sum = a => a.reduce((x, y) => x + y, 0), avg = a => a.length ? (sum(a) / a.length).toFixed(1) : '-';
+  const col = side => Array.from({ length: 12 }, (_, i) => sum(gs.map(o => o.inn[side][i])));
+  const us = col('us'), th = col('th'), tu = sum(us), tt = sum(th), mx = Math.max(1, ...us, ...th);
+  const last = Math.max(...us.map((v, i) => v || th[i] ? i + 1 : 0)), top = a => a.indexOf(Math.max(...a));
+  const bar = (v, c) => `<span class="ta-bar ${c}"><i style="width:${Math.round(v / mx * 100)}%"></i></span><b>${v}</b>`;
+  let h = `<div class="card tana"><h3>🔎 ${defYear()} 우리 팀 분석</h3><p>${all.length}경기 ${wdl(all)}. 다음 경기가 등록되면 이 자리에 상대 분석이 나와요.</p></div>`;
+  h += `<div class="card tana"><h3>이닝별 득점·실점</h3>${tu + tt ? `<p>${tu ? `점수를 가장 많이 낸 이닝은 <b>${top(us) + 1}회</b>(${us[top(us)]}점)` : '아직 낸 점수가 없고'}, ${tt ? `가장 많이 준 이닝은 <b>${top(th) + 1}회</b>(${th[top(th)]}점, 전체 실점의 ${Math.round(th[top(th)] / tt * 100)}%)예요.` : '준 점수는 없어요.'}</p>` : ''}
+    <div class="ta-leg"><span class="us">득점</span><span class="th">실점</span></div>
+    ${us.slice(0, last).map((v, i) => `<div class="ta-inn"><span>${i + 1}회</span><div>${bar(v, 'us')}${bar(th[i], 'th')}</div></div>`).join('')}<small>이닝 기록이 있는 ${gs.length}경기 합계예요. 뒤 이닝은 치른 경기가 적어 점수도 적어요.</small></div>`;
+  const f = o => Math.sign(o.inn.us[0] - o.inn.th[0]);
+  const flow = [['1회에 앞선 경기', gs.filter(o => f(o) > 0)], ['1회 동점인 경기', gs.filter(o => !f(o))], ['1회에 뒤진 경기', gs.filter(o => f(o) < 0)]];
+  h += `<div class="card tana"><h3>1회가 끝났을 때와 최종 결과</h3>${flow.map(([t, l]) => `<div class="ta-row"><span>${t} <small>${l.length}경기</small></span><b>${l.length ? wdl(l) : '-'}</b></div>`).join('')}</div>`;
+  // 줄이면 좋을 것: 투수가 내준 4사구, 실책 (이긴 경기와 진 경기 비교)
+  const bb = {}; recOf('boxPit').forEach(r => { const k = dkey(r); if(k && usRow(r) && String(r['4사구'] ?? '') !== '') bb[k] = (bb[k] || 0) + N(r['4사구']); });
+  const cmp = (t, get) => { const v = l => l.map(get).filter(x => x != null), a = v(all); if(!a.length) return ''; const w = v(all.filter(o => o.res === 'win')), l = v(all.filter(o => o.res === 'loss'));
+    return `<div class="ta-row"><span>${t}<small>${w.length && l.length ? `이긴 경기 ${avg(w)}개 · 진 경기 ${avg(l)}개` : `${a.length}경기 평균`}</small></span><b>${avg(a)}개</b></div>`; };
+  const cut = cmp('투수가 내준 4사구', o => bb[o.key]) + cmp('수비 실책', o => o.inn ? o.inn.e : null);
+  if(cut) h += `<div class="card tana"><h3>줄이면 좋을 것</h3><p>한 경기 평균이에요.</p>${cut}</div>`;
+  return h;
+}
+function seasonBoard(){
+  const R = seasonReport(); if(!R) return '';
+  const s = offGames().filter(o => actualScore(o.g)).map(o => actualScore(o.g)), a = k => (s.reduce((x, y) => x + y[k], 0) / s.length).toFixed(1);
+  return `<section class="board season" aria-label="${R.y} 시즌 돌아보기"><div class="info">
+    <div class="tag">${R.y} 시즌 돌아보기</div>
+    <div class="ssn">${R.w}승 ${R.l}패${R.d ? ` ${R.d}무` : ''}</div>
+    <div class="meta">${R.n}경기${s.length ? ` · 경기당 ${a('us')}득점 ${a('them')}실점` : ''}<br>다음 경기가 등록되면 여기에 D-day가 나와요</div>
+    ${rcPlayers().length ? `<button class="go" data-act="recap" data-name="${esc(state.me)}">🎴 나의 시즌 카드</button>` : ''}
+    <button class="go" data-act="goto-season">🏆 시즌 결산 보기</button>
+  </div></section>`;
+}
+// 올해의 명경기: 다시보기가 되는 경기 중 가장 크게 뒤지다 뒤집은 승리 → 없으면 가장 점수 차가 작은 승리 → 승리가 없으면 가장 팽팽했던 경기
+function bestGameHtml(){
+  const c = offGames().filter(o => o.inn && actualScore(o.g) && byDate('pa', o.key).length).map(o => {
+    const s = actualScore(o.g); let u = 0, h = 0, down = 0;
+    for(let i = 0; i < 12; i++) for(const side of o.inn.away ? ['us', 'th'] : ['th', 'us']){ if(side === 'us') u += o.inn.us[i]; else h += o.inn.th[i]; down = Math.max(down, h - u); }
+    return { ...o, s, win: o.res === 'win', down: o.res === 'win' ? down : 0, gap: Math.abs(s.us - s.them) };
+  }).sort((a, b) => b.win - a.win || b.down - a.down || a.gap - b.gap || b.g._d - a.g._d);
+  const o = c.find(x => pbBuild(x.g)); if(!o) return '';
+  const r = resultInfo(o.g), why = o.down ? `${o.down}점 차로 뒤지다 뒤집은 경기예요` : o.gap ? `${o.gap}점 차 ${o.win ? '승리였어요' : '승부였어요'}` : '끝까지 승부가 안 난 경기예요';
+  return `<article class="card game ${r.cls} bestg"><h3>⭐ ${defYear()} 명경기</h3><div class="row"><div><div class="date">${fmtDate(o.g._d)}</div><div class="opp">vs ${esc(o.g['상대팀'])}</div><p>${why}</p></div>
+    <div style="text-align:right"><span class="badge ${r.cls}">${esc(r.label)}</span><div class="score">${o.s.us} : ${o.s.them}</div></div></div>
+    <button class="sharebtn" data-act="pb-open" data-key="${o.key}">▶ 경기 다시보기</button></article>`;
+}
+
 function viewAnalysis(){
   const t = today0();
   const up = gamesOf().filter(g => !(g._d < t || (g._d.getTime() === t.getTime() && resultInfo(g)))).sort((a, b) => a._d - b._d);
-  if(!up.length) return `<div class="empty">예정된 경기가 없어서 분석할 상대가 없어요.<br><span style="font-size:13px">시트 “일정” 탭에 다음 경기가 등록되면 여기에 상대 분석이 나와요.</span></div>`;
+  if(!up.length) return teamAnaHtml() || `<div class="empty">예정된 경기가 없어서 분석할 상대가 없어요.<br><span style="font-size:13px">시트 “일정” 탭에 다음 경기가 등록되면 여기에 상대 분석이 나와요.</span></div>`;
   let g = up.find(x => keyOf(x._d) === state.anaKey);
   if(!g){ g = up[0]; state.anaKey = keyOf(g._d); }
   const diff = Math.round((g._d - t) / DAY);
@@ -3292,7 +3377,13 @@ function viewSchedule(){
   const past = all.filter(isDone).sort((a,b) => b._d - a._d);
   if(!all.length) return `<div class="empty">아직 등록된 일정이 없어요.<br>구글 시트의 “일정” 탭에 경기를 추가해 보세요.</div>`;
 
-  let html = '';
+  let html = '', off = '';
+  if(!upcoming.length){
+    // 예정 경기가 없을 때: 시즌 돌아보기. 막 끝난 경기는 MVP 투표가 먼저 보이게 그 아래로 내려요
+    html += seasonBoard();
+    off = bestGameHtml() + goalBoard();
+    if(!past.length || (t - past[0]._d) / DAY > (CONFIG.MVP_DAYS || 7)){ html += off; off = ''; }
+  }
   if(upcoming.length){
     const n = upcoming[0];
     const diff = Math.round((n._d - t) / DAY);
@@ -3343,6 +3434,7 @@ function viewSchedule(){
       </article>`;
     }).join('') + (past.length > 1 ? `<button class="more" data-act="more" data-k="past">${state.more.past ? '지난 경기 접기' : `지난 경기 더보기 (${past.length - 1})`}</button>` : '');
   }
+  html += off;
   if(/[?&]debug/.test(location.search)){
     const nm = state.data.members.filter(m => m['이름']).length;
     html += `<p class="muted" style="font-size:12px;margin-top:24px;word-break:break-all">버전 ${BUILD}<br>참석 체크 주소: ${CONFIG.ATTEND_URL ? '입력됨' : '비어 있음'}<br>팀원 ${nm}명 · 전체 일정 ${all.length}개 · 예정 경기 ${upcoming.length}개 · 박스스코어 ${recOf('boxBat').length}행 · 시즌타자 ${recOf('seasonBat').length}명 · 참석 응답 ${(state.data.attend || []).length}건</p>`;
@@ -3992,6 +4084,7 @@ document.addEventListener('click', e => {
   else if(act === 'adv-stat'){ state.advStat = el.dataset.k; rerenderKeepScroll(); }
   else if(act === 'sort'){ state.recSort[el.dataset.kind] = el.dataset.col; render(); }
   else if(act === 'lineup-key'){ if(!el.dataset.key) return; state.lineupKey = el.dataset.key; render(); }
+  else if(act === 'goto-season'){ state.year = defYear(); state.recSub = 'aw'; state.tab = 'record'; render(); window.scrollTo(0, 0); }
   else if(act === 'goto-ana'){ state.anaKey = el.dataset.key; state.tab = 'analysis'; render(); window.scrollTo(0, 0); }
   else if(act === 'ana-pick'){ state.anaKey = el.dataset.key; rerenderKeepScroll(); }
   else if(act === 'goto-lineup'){ state.lineupKey = el.dataset.key; state.tab = 'lineup'; render(); window.scrollTo(0, 0); }
