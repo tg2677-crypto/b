@@ -11,7 +11,8 @@ on:
       date: { description: '경기 날짜 (예: 2026-03-15)', required: true }
 permissions:
   contents: write
-concurrency: { group: videos, cancel-in-progress: false }
+# 자동 실행끼리, 같은 경기끼리만 차례를 기다려요 (직접 고른 경기가 자동 실행에 밀려 취소되지 않게)
+concurrency: { group: 'videos-${{ inputs.team }}-${{ inputs.date }}', cancel-in-progress: false }
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -78,14 +79,22 @@ jobs:
         run: |
           git config user.name "video-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bad=0
+          bad=0; ok=""
           for g in $(node -p 'JSON.parse(process.env.GAMES).join(" ")'); do
-            mkdir -p "frames/$g" && cp dl/frames-"$g"-*/*.png "frames/$g"/ || { bad=1; continue; }
-            team="${g%%_*}"; date="${g#*_}"; mkdir -p "$team/videos"
-            python video/compose.py "dl/specs/$g.json" "frames/$g" "$team/videos/$date.mp4" || { bad=1; continue; }
-            node video/register.mjs "dl/specs/$g.json"
-            git add "$team/videos"
-            git commit -m "경기 영상: $team $date"
+            mkdir -p "frames/$g" out && cp dl/frames-"$g"-*/*.png "frames/$g"/ || { bad=1; continue; }
+            python video/compose.py "dl/specs/$g.json" "frames/$g" "out/$g.mp4" && ok="$ok $g" || bad=1
           done
-          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && break; [ "$i" = 5 ] && exit 1; sleep 10; done
-          exit $bad
+          [ -n "$ok" ] || exit 1
+          # 그사이 다른 영상이 올라왔어도 겹치지 않게, 매번 최신 main 위에 다시 얹어서 올려요
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            for g in $ok; do
+              team="${g%%_*}"; mkdir -p "$team/videos"
+              for x in mp4 jpg; do cp "out/$g.$x" "$team/videos/${g#*_}.$x"; done
+              node video/register.mjs "dl/specs/$g.json"; git add "$team/videos"
+            done
+            git commit -q -m "경기 영상:$ok"
+            if git push origin HEAD:main; then exit $bad; fi
+            sleep 10
+          done
+          exit 1
