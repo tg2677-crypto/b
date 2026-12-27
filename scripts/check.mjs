@@ -58,5 +58,10 @@ for (const t of SHARED.slice(1)) {
   }
 }
 
+// 4) 경기 영상: 샷 목록(timeline.py)에 있는 샷이 모두 render.py에 있는지
+const shots = [...readFileSync('video/timeline.py', 'utf8').matchAll(/(?:add\(|\[\(|append\(\()'(\w+)'/g)].map(m => m[1]), draw = readFileSync('video/render.py', 'utf8');
+if (shots.length < 10) fail('video/timeline.py: 샷 목록을 읽지 못함');
+for (const n of new Set(shots)) if (!draw.includes(`def s_${n}(`)) fail(`video/render.py: ${n} 샷을 그리는 함수가 없음`);
+
 if (errors.length) { console.error('점검 실패\n- ' + errors.join('\n- ')); process.exit(1); }
 console.log(`점검 통과: ${SHARED.length + FROZEN.length}개 팀 문법·형식, ${SHARED.length}개 팀 공통 코드 일치`);

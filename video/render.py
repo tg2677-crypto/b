@@ -183,6 +183,14 @@ def s_base(sc,t):
     else: u=ez((t-T)/.35); c.pose(cheer(t,1),e,yaw(v)+(yaw(inw)-yaw(v)+180)%360*u-180*u)
     f=B0+v*1.5-inw*1.2; op(3+list(FP).index(fk)).pose(dict(idle(t),hL=(.3,-.2,.7)),f,yaw(e-f)); crowd(t,.35)
     w=B0+inw*5.0-v*1.4; look(mix(w+V((0,0,1.5)),w-inw*.7+V((0,0,1.3)),t/2.1),e+V((0,0,.95))-v*.8*(1-ez(t/T)),32,2.4,e+V((0,0,1))); return [(c,sc.d['name'])] if t>T else []
+def s_trot(sc,t):
+    """홈런 친 타자가 손을 들고 2루로"""
+    common(sc,t,('2B',)); batter(sc).show(False); c=us(sc.d['name'],'bat','open')
+    for n in sc.d['before']['bases']:
+        if n: us(n,'run','open').show(False)
+    v=(BASE[2]-BASE[1]).normalized(); p=BASE[1]+v*(6+t*4.4); r=run(t*4.4/.62*math.pi/1.05,.8); r.update(hL=(.42,-.14,1.52+.05*S(t*16)),eL=(1,.1,.1),hr=(-10,0,-8),bat=None); c.pose(r,p,yaw(v))
+    q=V((8,24,0)); op(3+list(FP).index('2B')).pose(dict(tr=(18,0,0),hr=(22,0,0),hL=(.2,-.2,.62),hR=(-.2,-.2,.62)),q,yaw(p-q))
+    crowd(t,.6); look(p+mix((-4.6,.2,1.1),(-3.5,-1.6,.95),t/2.8),p+V((-.15,0,1.13)),36,2.2,p+V((0,0,1))); return []
 RING=[(-1.35,-1.5),(1.25,-1.6),(.0,-2.3),(2.15,-.75),(-2.3,-1.0),(2.7,.4),(-.75,-2.9),(.85,-3.1)]
 def s_home(sc,t):
     d=sc.d; hr='hr' in d['kind']; big=d['top'] and hr or d['end']; common(sc,t,('C',)); (op(1,'mask')).show(False); batter(sc).show(False)
