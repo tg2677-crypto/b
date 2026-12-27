@@ -181,5 +181,7 @@ if (process.argv[1]?.endsWith('build.mjs')) {
     '시즌_투수!A2': pad(S.pitRows, 17, last?.seasonPit?.rows.length || 0),
     '팀기록(항목 이름에 맞춰)': S.teamRows
   };
-  for (const [k, v] of Object.entries(out)) { console.log('## ' + k); if (k === '추가') for (const [t, r] of Object.entries(v)) console.log('# ' + t + '\n' + JSON.stringify(r)); else console.log(JSON.stringify(v)); }
+  // 숫자를 그대로 넣으면 글자 칸과 섞여 페이지에서 빈칸이 될 수 있어서 모두 글자로 내놓아요
+  const text = v => JSON.stringify(v, (k, x) => typeof x === 'number' ? String(x) : x);
+  for (const [k, v] of Object.entries(out)) { console.log('## ' + k); if (k === '추가') for (const [t, r] of Object.entries(v)) console.log('# ' + t + '\n' + text(r)); else console.log(text(v)); }
 }
