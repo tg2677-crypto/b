@@ -952,7 +952,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v82 · 경기 결과 3D 영상';
+const BUILD = 'v83 · 기록 출처 표시';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
@@ -4030,7 +4030,9 @@ function render(){
     : state.offline ? `<div class="notice">최신 내용을 불러오지 못해 마지막으로 저장된 내용을 보여주고 있어요.</div>` : '';
   const body = state.tab === 'schedule' ? viewSchedule() : state.tab === 'analysis' ? viewAnalysis() : state.tab === 'lineup' ? viewLineup() : state.tab === 'record' ? viewRecord() : viewMembers();
   const hero = state.tab === 'schedule' ? `<div class="hero"><div class="lg">${CONFIG.LOGO ? `<img src="${CONFIG.LOGO}" alt="${esc(CONFIG.TEAM_NAME)} 로고">` : '⚾'}</div><div><div class="tn">${esc(CONFIG.TEAM_NAME)}</div>${CONFIG.TAGLINE || CONFIG.DESC ? `<div>${CONFIG.TAGLINE ? `<span class="tg">${esc(CONFIG.TAGLINE)}</span>` : ''}${CONFIG.DESC ? `<span class="ds">${esc(CONFIG.DESC)}</span>` : ''}</div>` : ''}</div></div>` : '';
-  app.innerHTML = notice + hero + body;
+  // 기록 출처 (CONFIG.SOURCE가 있는 팀만)
+  const src = CONFIG.SOURCE ? `<p class="muted" style="font-size:12px;margin-top:24px;text-align:center">경기 기록 출처: ${esc(CONFIG.SOURCE)}</p>` : '';
+  app.innerHTML = notice + hero + body + src;
   if(state.tab === 'schedule') wxInit();
 }
 
