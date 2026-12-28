@@ -130,7 +130,7 @@ def s_wide(sc,t):
     crowd(t,.12); u=ez(t/3.2); look(mix((8,-10,10),(4.5,-9.5,4.2),u),mix((0,30,3),(0,22,3.2),u),24,front=False); return []
 def s_hero(sc,t):
     common(sc,t); batter(sc).pose(swing(sc,t,99),sc.BL,sc.yaw); pitcher(sc).pose(P_SET,MOUND,0); crowd(t,.1); u=t/2.4; m=sc.m
-    look(mix((1.75*m,2.35,.8),(1.3*m,1.95,.95),u),(-.86*m,.0,1.16),34,1.2,(-.9*m,0,1)); return []
+    look(mix((1.95*m,1.75,.8),(1.55*m,1.45,.95),u),(-.86*m,.0,1.16),34,1.2,(-.9*m,0,1)); return []
 def s_run(sc,t):
     lab=common(sc,t); batter(sc).pose(swing(sc,t,99),sc.BL,sc.yaw); pitcher(sc).pose(P_SET,MOUND,0); crowd(t,.1); u=t/2.2
     b=max(i for i,n in enumerate(sc.d['before']['bases']) if n); p=BASE[b+1]
