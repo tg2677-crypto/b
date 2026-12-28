@@ -1933,7 +1933,7 @@ const rkOf = y => ((state.data && state.data.ranks) || []).filter(l => rkUs(l) &
 const rkWhen = l => l.year < new Date().getFullYear() ? '최종' : l.asof ? `${pitMd(l.asof)} 기준` : '';
 const rkRec = t => `${t.w}승 ${t.l}패${t.d ? ` ${t.d}무` : ''}`;
 function rkMove(l){
-  const h = l.hist || []; if(h.length < 2 || l.year < new Date().getFullYear()) return '';
+  const h = l.hist || []; if(h.length < 2 || pitDay(keyOf(today0())) - pitDay(l.asof) > 21) return ''; // 리그가 끝난 지 오래면 빼요
   const n = h[h.length - 2][1] - h[h.length - 1][1];
   return n > 0 ? `<span class="rkmv u">▲ ${n}계단</span>` : n < 0 ? `<span class="rkmv d">▼ ${-n}계단</span>` : '<span class="rkmv s">변동 없음</span>';
 }
@@ -1943,7 +1943,7 @@ function rankLine(){ // 일정 탭 맨 위 한 줄
 }
 function rankSvg(l){
   const h = l.hist || [], n = l.table.length; if(h.length < 2) return '';
-  const W = 320, H = 130, L = 30, R = 28, T = 14, B = 22, x = i => L + (W - L - R) * i / (h.length - 1), y = r => T + (H - T - B) * (r - 1) / Math.max(1, n - 1), last = h[h.length - 1];
+  const W = 320, H = 130, L = 30, R = 38, T = 14, B = 22, x = i => L + (W - L - R) * i / (h.length - 1), y = r => T + (H - T - B) * (r - 1) / Math.max(1, n - 1), last = h[h.length - 1];
   const grid = [1, Math.round((n + 1) / 2), n].map(r => `<line x1="${L}" x2="${W - R}" y1="${y(r).toFixed(1)}" y2="${y(r).toFixed(1)}" stroke="var(--line)"/><text x="${L - 6}" y="${(y(r) + 3.5).toFixed(1)}" font-size="10" text-anchor="end" fill="var(--mute)">${r}위</text>`).join('');
   const lab = [...new Set([0, Math.floor((h.length - 1) / 2), h.length - 1])].map((i, k, a) => `<text x="${x(i).toFixed(1)}" y="${H - 5}" font-size="10" text-anchor="${k === 0 ? 'start' : k === a.length - 1 ? 'end' : 'middle'}" fill="var(--mute)">${pitMd(h[i][0])}</text>`).join('');
   return `<h3>순위 흐름</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${pitMd(h[0][0])} ${h[0][1]}위에서 ${pitMd(last[0])} ${last[1]}위">${grid}<polyline points="${h.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--chip-on)" stroke-width="2" stroke-linejoin="round"/>${h.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="${i === h.length - 1 ? 4 : 2.2}" fill="var(--chip-on)"/>`).join('')}<text x="${W - R + 7}" y="${(y(last[1]) + 4).toFixed(1)}" font-size="12" font-weight="800" fill="var(--ink)">${last[1]}위</text>${lab}</svg>`;
