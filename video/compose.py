@@ -44,7 +44,7 @@ OPEN=opening()
 def situ(s): 
     b=s['before']; o='무사' if not b['outs'] else '%d사'%b['outs']; on=[i for i,x in enumerate(b['bases']) if x]; r='만루' if len(on)==3 else ' '.join(['·'.join(str(i+1) for i in on)+'루']) if on else '주자 없음'; return f"{s['inn']}회{s['side']} {o} {r}"
 def who(s):
-    if s['kind']=='dp': return lower(situ(s),short+' 공격')   # 상대 타자가 나오는 장면이라 우리 선수 이름은 다음 샷에
+    if s['kind']=='dp': return lower(situ(s).replace('·',','),short+' 공격')   # 상대 타자가 나오는 장면이라 우리 선수 이름은 다음 샷에
     p=SP['people'].get(s['name'],{}); return lower(s['name'],situ(s)+(f" · {b['us']} 대 {b['th']}" if (b:=s['before']['score']) else ''),p.get('num') or None)
 WHO=[who(s) for s in SC]; TTL=[big(s['title'],132 if s['top'] else 112) for s in SC]; HIT=big('딱!',130,(255,255,255)); HR=big('홈런!',170)
 def card():
@@ -68,13 +68,6 @@ def pop(im,o,cx,cy,t,hold,rot=0):
 FIRST={}   # 장면마다 이름 소개를 띄울 샷
 for n,a,k,i,_o in SH:
     if i is not None and i not in FIRST: FIRST[i]=a
-def scored(n,t,i):
-    """이 순간 점수판이 타석 뒤 점수인지"""
-    s=SC[i]; names=[x[0] for x in SH if x[3]==i]
-    if s['kind']=='k': return n=='kfist'
-    if s['kind']=='dp': return n=='dpturn' and t>1.75
-    if n=='board': return t>timeline.BOARD_T
-    return (n=='home' and 'board' not in names and t>timeline.home_t(s)+(.42 if timeline.big(s) else .1)) or ('home' not in names and n=='base')
 def shot(i):
     for n,a,k,sc,off in SH:
         if a<=i<a+k: return n,(i-a)/FPS+off,k/FPS,sc,a
@@ -88,10 +81,10 @@ def frame(i):
     if n=='wide': u=eo((t-.4)/.35)*(1-eo((t-2.45)/.25)); paste(im,OPEN,40,860+40*(1-u),u)
     elif n=='end': u=eo((t-.35)/.45); paste(im,CARD,40,745+60*(1-u),u)
     else:
-        s=SC[sc]; af=scored(n,t,sc); st=s['after' if af else 'before']; over=af and s['end']
-        B=bug(st['score'],'경기 끝' if over else '%d회%s'%(s['inn'],s['side']),None if over else min(2,(s['before']['outs']) if not af or s['kind'] not in('k','sac','dp') else s['before']['outs']+(2 if s['kind']=='dp' else 1)),[bool(x) for x in st['bases']] if not over else []); paste(im,B,(W-B.width*1.4)/2,92,1,1.4)
+        s=SC[sc]; af,outs=timeline.state(SP,sc,n,t); st=s['after' if af else 'before']; over=af and s['end']
+        B=bug(st['score'],'경기 끝' if over else '%d회%s'%(s['inn'],s['side']),None if over else outs,[bool(x) for x in st['bases']] if not over else []); paste(im,B,(W-B.width*1.4)/2,92,1,1.4)
         T=(i-FIRST[sc])/FPS; u=eo((T-.15)/.3)*(1-eo((T-(1.75 if n=='hero' else 1.3))/.2)); paste(im,WHO[sc],36-60*(1-u),985,u)
-        if n=='slow': pop(im,HIT,520 if P_L(s) else 200,330,t-1.42,.75,8)
+        if n=='slow': pop(im,HIT,520 if P_L(s) else 200,330,t-timeline.HIT_T,.75,8)
         if n=='wall': pop(im,HR,360,960,t-.62,2,4)
         if n=='trot': pop(im,HR,360,960,t+.88,2.2,4)
         names=[x[0] for x in SH if x[3]==sc]; at={'kfist':.05,'base':.95,'dpturn':1.8,'home':timeline.home_t(s)+(.5 if timeline.big(s) else .12)}.get(n)
@@ -110,7 +103,7 @@ def audio(p):
         t=a/FPS-off; L=c/FPS+off; k0=len(k); s=SC[i] if i is not None else {}; g=1 if s.get('top') else .75
         if n in('hero','run','pitch'): k+=[(t+.2,.15),(t+L-.1,.12)]
         if n=='pitch': ev.append(('whoosh',t+1.5,.2))
-        if n=='slow': k+=[(t+.1,.12),(t+1.38,.05),(t+1.6,.3*g),(t+L,.45*g)]; ev+=[('whoosh',t+1.0,.35),('crack',t+1.417,.75)]
+        if n=='slow': k+=[(t+.1,.12),(t+1.38,.05),(t+1.6,.3*g),(t+L,.45*g)]; ev+=[('whoosh',t+1.0,.35),('crack',t+timeline.HIT_T,.75)]
         if n=='fly': k+=[(t+L*.5,.45*g),(t+L,.6*g)]
         if n=='wall': k+=[(t+.5,.55),(t+.8,1)]
         if n=='trot': k+=[(t+.2,.95),(t+L,.7)]

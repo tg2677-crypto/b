@@ -74,9 +74,9 @@ class Sc:
     """한 타석: 위치·궤적 등 좌우타석에 맞춘 값"""
     def __init__(s,d):
         s.d=d; s.k=d['kind']; s.ours=d['half']=='us'; s.bats=P(d['name'])['bats'] if s.ours else 'R'
-        s.m=-1 if s.bats=='L' else 1; s.BL=V((-.97*s.m,-.02,0)); s.IP=V((.06*s.m,.27,.78)); s.yaw=90*s.m
+        s.m=-1 if s.bats=='L' else 1; s.BL=V((-.86*s.m,-.02,0)); s.IP=V((-.08*s.m,.54,.70)); s.yaw=90*s.m
         s.thr=P(d['pit'])['throws'] if not s.ours else 'R'; s.pm=-1 if s.thr=='L' else 1
-        s.REL=MOUND+V((-.24*s.pm,-.80,1.30)); a=math.radians(ANG.get(d['dir'],4)); s.a=a; s.dirv=V((math.sin(a),math.cos(a),0))
+        h=P_REL['hR']; s.REL=MOUND+V((h[0]*s.pm,h[1]-.06,h[2]+.03)); a=math.radians(ANG.get(d['dir'],4)); s.a=a; s.dirv=V((math.sin(a),math.cos(a),0))
         s.inf=d['dir'] in('SS','3B','2B','1B','P','C')
         if s.k=='hr': a=max(-.6,min(.6,a)); s.a=a; s.dirv=V((math.sin(a),math.cos(a),0)); s.land=s.dirv*67.8+V((0,0,9.5)); s.apex=15
         else: s.land=s.dirv*({'dp':17,'h1':21 if s.inf else 34,'h2':46,'h3':50,'ghr':51,'sac':39}[s.k] if s.k!='k' else 20)+V((0,0,.12 if s.k!='sac' else 1.2)); s.apex={'dp':.25,'h1':1.2 if s.inf else 3.6,'h2':7,'h3':8,'ghr':8,'sac':14}.get(s.k,3)
@@ -88,12 +88,12 @@ class Sc:
         if s.k=='sac': return s.land
         r={'h1':5,'h2':8,'h3':6,'ghr':5.6}[s.k]*(1-math.exp(-t*1.5)); p=s.land+s.dirv*r; p.z=.12+.9*abs(S(t*6))*math.exp(-t*2.6); return p
 def swing(sc,t,tc,miss=False):
-    k=[(tc-.95,BAT_READY),(tc-.55,BAT_LOAD),(tc-.2,BAT_STRIDE),(tc,BAT_CONTACT,'i'),(tc+.07,BAT_EXT,'l'),(tc+.18,BAT_WRAP,'l'),(tc+.38,BAT_FIN,'o')]
+    k=[(tc-.95,BAT_READY),(tc-.55,BAT_LOAD),(tc-.2,BAT_STRIDE),(tc-.10,BAT_SLOT,'i'),(tc-.045,BAT_LAG,'l'),(tc,BAT_CONTACT,'l'),(tc+.045,BAT_EXT,'l'),(tc+.16,BAT_WRAP,'l'),(tc+.38,BAT_FIN,'o')]
     p=dict(keys(k,t))
     if t<tc-.55: a=min(1,(tc-.55-t)/.3); b=p['bat']; p['bat']=(b[0]+.12*S(t*6)*a,b[1]+.08*S(t*6+1)*a,b[2]); p['bg']=tuple(V(p['bg'])+V((0,.012*S(t*6),.012*S(t*3))))
     return mir(p) if sc.bats=='L' else p
 def pitch(sc,t,t0):
-    p=keys([(t0,P_SET),(t0+.55,P_UP),(t0+.72,P_UP),(t0+1.05,P_STR),(t0+1.22,P_REL,'i'),(t0+1.48,P_FOL,'o'),(t0+2.1,P_END)],t); return mir(p) if sc.thr=='L' else p
+    p=keys([(t0,P_SET),(t0+.55,P_UP),(t0+.72,P_UP),(t0+.88,P_SEP,'i'),(t0+1.05,P_STR,'o'),(t0+1.15,P_COCK,'l'),(t0+1.22,P_REL,'l'),(t0+1.44,P_FOL,'o'),(t0+2.1,P_END)],t); return mir(p) if sc.thr=='L' else p
 def batter(sc,mouth='focus'): return us(sc.d['name'],'bat',mouth) if sc.ours else op(11,'bat')
 def pitcher(sc,mouth='focus'): return op(0) if sc.ours else us(sc.d['pit'],'glove',mouth)
 def defense(sc,t,skip=()):
@@ -102,16 +102,20 @@ def defense(sc,t,skip=()):
         c=op(3+i) if sc is None or sc.ours else us(SP['def'].get(k,k),'glove','focus'); c.pose(ready(t,i),(p[0],p[1],0),yaw((-p[0],-p[1])))
 def battery(sc,t):
     c=op(1,'mask') if sc is None or sc.ours else us(SP['def'].get('C','포수'),'mask','focus'); c.pose(CATCH,(0,-1.35,0),180); ump().pose(UMP,(.25,-2.35,0),180)
-def runners(sc,t):
+def runners(sc,t,go=None):
+    """go: 타구가 맞은 뒤 지난 시간. 앞 주자부터 0.5초(12장)씩 늦게 출발"""
     o=[]
     for b,n in enumerate(sc.d['before']['bases']):
         if not n: continue
         c=us(n,'run','open') if sc.ours else op(12+b,'run'); q=BASE[(b+2)%4]; b0=BASE[b+1]; v=(q-b0).normalized(); p=b0+v*1.4
-        c.pose(ready(t,b),p,yaw(-p if b<2 else V((1,-.15,0)))); o.append((c,n if sc.ours else ''))
+        g=-1 if go is None else go-.5*sum(1 for x in sc.d['before']['bases'][b+1:] if x)
+        if g>0: s_=min(g*5,17.5); c.pose(run(s_/.62*math.pi/1.05,.9),p+v*s_,yaw(v))
+        else: c.pose(ready(t,b),p,yaw(-p if b<2 else V((1,-.15,0))))
+        o.append((c,n if sc.ours else ''))
     return o
-def common(sc,t,skip=()):
+def common(sc,t,skip=(),go=None):
     for c in _c.values(): c.show(False)
-    noball(); confetti(None); defense(sc,t,skip); battery(sc,t); return runners(sc,t) if sc else []
+    noball(); confetti(None); defense(sc,t,skip); battery(sc,t); return runners(sc,t,go) if sc else []
 def thrown(sc,t,t0,tc,hit=True):
     tr=t0+1.22; end=sc.IP if hit else V((.0,-1.75,.62))
     te=tc if hit else tc+.09
@@ -145,9 +149,10 @@ def s_pitch(sc,t):
     look(mix((1.9*m,33,4.6),(1.6*m,30,4.2),u),(-.15*m,2,1.17),145); return [(batter(sc),sc.d['name'])] if t<1.4 else []
 def s_slow(sc,t):
     tt=timeline.SLOW_T(t); common(sc,tt); pitcher(sc).pose(pitch(sc,tt,.35),MOUND,0); thrown(sc,tt,.35,timeline.CONTACT); batter(sc).pose(swing(sc,tt,timeline.CONTACT),sc.BL,sc.yaw); crowd(tt,.05); u=t/2.4; m=sc.m
-    look(mix((2.6*m,2.3,.75),(2.2*m,2.9,.85),u),mix((-.62*m,.1,.95),(-.62*m,.2,.95),u),33,2.4,(-.8*m,.2,1)); return []
+    x=t-timeline.HIT_T; z=0 if x<0 else 1-ez((x-timeline.HOLD)/.4)   # 맞는 순간 살짝 줌인
+    look(mix((3.15*m,1.35,.78),(2.85*m,1.95,.88),u),mix((-.55*m,.22,.95),(-.55*m,.32,.95),u),33*(1+.09*z),2.4,(-.8*m,.2,1)); return []
 def s_fly(sc,t):
-    common(sc,t,('CF',)); u=min(1,(t+.12)/sc.dur); batter(sc).pose(mir(BAT_FIN) if sc.bats=='L' else BAT_FIN,sc.BL,sc.yaw); pitcher(sc).pose(P_END,MOUND,0); b=sc.flight(u); put(ball,b,.09+.30*u); trailset(lambda x:sc.flight(max(0,min(1,(x+.12)/sc.dur))) if x>-.1 else None,t,.05,.08+.26*u)
+    common(sc,t,('CF',),t+.5); u=min(1,(t+.12)/sc.dur); batter(sc).pose(mir(BAT_FIN) if sc.bats=='L' else BAT_FIN,sc.BL,sc.yaw); pitcher(sc).pose(P_END,MOUND,0); b=sc.flight(u); put(ball,b,.09+.30*u); trailset(lambda x:sc.flight(max(0,min(1,(x+.12)/sc.dur))) if x>-.1 else None,t,.05,.08+.26*u)
     v=sc.dirv*55-V((2,44,0)); k=min(t/2.6,1); op(8).pose(run(t*13,1),V((2,44,0))+v*k,yaw(v)); crowd(t,.15+.5*u)
     look(mix((2.2,-7.5,2.6),(1.5,-2,4.6),ez(u)),mix(sc.flight(max(0,u-.03)),sc.dirv*50+V((0,0,6)),.2),30+22*ez(u),front=False); return []
 def s_wall(sc,t):
@@ -183,8 +188,9 @@ def s_base(sc,t):
     inw=(V((0,14.1,0))-B0).normalized()
     if t<T: k=t/T; p=e-v*(1-k)*4.6; p.z=.1*max(0,1-(p-B0).length/.5); q=run(k*4.6/.62*math.pi/1.05,.9); q['bat']=None; c.pose(q,p,yaw(v))
     else: u=ez((t-T)/.35); c.pose(cheer(t,1),e,yaw(v)+(yaw(inw)-yaw(v)+180)%360*u-180*u)
-    f=B0+v*1.5-inw*1.2; op(3+list(FP).index(fk)).pose(dict(idle(t),hL=(.3,-.2,.7)),f,yaw(e-f)); crowd(t,.35)
-    w=B0+inw*5.0-v*1.4; look(mix(w+V((0,0,1.5)),w-inw*.7+V((0,0,1.3)),t/2.1),e+V((0,0,.95))-v*.8*(1-ez(t/T)),32,2.4,e+V((0,0,1))); return [(c,sc.d['name'])] if t>T else []
+    f=B0+v*1.6+inw*.5;   # 수비수는 베이스 안쪽(페어 지역)으로 비켜 선다
+    op(3+list(FP).index(fk)).pose(dict(idle(t),hL=(.3,-.2,.7)),f,yaw(e-f)); crowd(t,.35)
+    w=B0+inw*5.0-v*1.4; look(mix(w+V((0,0,1.5)),w-inw*.7+V((0,0,1.3)),t/2.1),e+V((0,0,.95))-v*.8*(1-ez(t/T))+v*.7*ez(t/T),31,2.4,e+V((0,0,1))); return [(c,sc.d['name'])] if t>T else []
 def s_trot(sc,t):
     """홈런 친 타자가 손을 들고 2루로"""
     common(sc,t,('2B',)); batter(sc).show(False); c=us(sc.d['name'],'bat','open')
@@ -199,18 +205,26 @@ def s_home(sc,t):
     on=[n for n in d['before']['bases'] if n]; run_=sc.d['name'] if hr else (d['before']['bases'][2] or d['before']['bases'][1] or d['before']['bases'][0] or bench(1)[0])
     for n in on: us(n,'run','open').show(False)
     ump().pose(UMP,(5.2,-2.2,0),200); a=V((-4.9,4.9,0)); T=timeline.home_t(d); c=us(run_,'bat' if hr else 'run','open'); others=[(n,'run') for n in on if n!=run_] if hr else []
-    if t<T: k=t/T; p=a.lerp(V((-.55,.55,0)),k); q=run(k*6.1/.62*math.pi/1.05,.85); q['bat']=None; c.pose(q,p,yaw(-a))
+    if t<T: k=t/T; p=a.lerp(V((-.55,.55,0)),1-(1-k)*T/(1.45 if big else 1.1)); q=run(k*6.1*T/(1.45 if big else 1.1)/.62*math.pi/1.05,.85); q['bat']=None; c.pose(q,p,yaw(-a))
     else:
         k=min(1,(t-T)/.42); p=V((-.55,.55,0)).lerp(V((0,.02,0)),k); z=.55*4*k*(1-k)*(1 if big else .5)
         if k<1: c.pose(dict(pel=(0,0,.60+z),hr=(-8,0,0),tr=(-6,0,0),hL=(.44,-.08,1.46+z),hR=(-.44,-.08,1.46+z),eL=(1,.1,.1),eR=(-1,.1,.1),fL=(.15,.08,.12+z),fR=(-.15,.10,.12+z),fpL=30,fpR=30),p,yaw(-a)*(1-k)+180*k)
         else: c.pose(jump(t-T-.42,0,.22 if big else .12),p,180)
+    if big and hr:   # 앞 주자들이 간격을 두고 먼저 홈을 밟고 줄로 들어간다
+        for i,n in enumerate(reversed(on)):
+            x=t-(T-timeline.STAG*(len(on)-i)); h0=V((-.2,.25,0)); r1=V((*RING[i],0)); w=r1-h0; o=us(n,'run','open'); sp=6.1/1.45
+            if x<0: q=run(x*sp/.62*math.pi/1.05,.85); o.pose(q,h0+(a-h0).normalized()*(-x*sp),yaw(-a))
+            elif x*3.4<w.length: o.pose(run(x*13,.7),h0+w.normalized()*x*3.4,yaw(w))
+            else: o.pose(jump(t,i*1.3,.3),r1,yaw(V((-.3,.9,0))-r1))
     ring=(others+[(n,'cap') for n in bench(12,on+[run_])])[:8 if big else 3+len(others)]; amp=(.12 if big else .05)+(.24 if big else .13)*ez((t-T+.25)/.6)
-    for i,((n,k),p) in enumerate(zip(ring,RING)): us(n,k,'open').pose(jump(t,i*1.3,amp),(p[0],p[1],0),yaw(V((-.3,.9,0))-V((*p,0))))
+    for i,((n,k),p) in enumerate(zip(ring,RING)):
+        if big and hr and i<len(others): continue
+        us(n,k,'open').pose(jump(t,i*1.3,amp),(p[0],p[1],0),yaw(V((-.3,.9,0))-V((*p,0))))
     crowd(t,.7 if big else .45); confetti(t-1.5 if big and (d['end'] or hr) else None); u=t/4.4
     look(mix((3.2,8.6,2.6),(.9,7.0,1.9),ez(u)) if big else mix((2.4,7.4,2.1),(1.4,6.7,1.8),ez(u)),mix((-.5,0,1.1),(0,-.6,1.2),ez(u)),34); return [(c,run_)] if not hr and t<T else []
 def s_board(sc,t):
     """득점 뒤 전광판 숫자가 바뀜"""
-    common(sc,t); on=t>=timeline.BOARD_T; setboard('home' if on else 'board',sc); crowd(t,.75 if on else .4); u=ez(t/1.4)
+    common(sc,t); on=timeline.state(SP,SP['scenes'].index(sc.d),'board',t)[0]; crowd(t,.75 if on else .4); u=ez(t/1.4)
     look(mix((-3,31,4.5),(-1.5,36,5.5),u),(0,field.FENCE+7,8.4),mix((31,0,0),(33.5,0,0),u).x,front=False); return []
 def s_dpturn(sc,t):
     """병살: 2루에서 받아 1루로"""
@@ -221,7 +235,7 @@ def s_dpturn(sc,t):
     if t<T:
         c.pose(ready(t),B1,yaw(-v)); q=op(12,'run'); w=-v; q.pose(run(t*13,1),B2-w*(5.6-3.0*t),yaw(w))
         if t<.42: a.pose(dict(ready(t),hL=(.10,-.40,1.0),pel=(0,0,.55)),L,yaw(F-L))
-        else: a.pose(keys([(.42,dict(P_STR,hR=(-.2,.1,1.0))),(.62,P_STR),(.80,P_REL,'i'),(1.1,P_FOL,'o')],t),L,yaw(v))
+        else: a.pose(keys([(.42,dict(P_STR,hR=(-.2,.1,1.0))),(.62,P_STR),(.73,P_COCK,'l'),(.80,P_REL,'l'),(1.1,P_FOL,'o')],t),L,yaw(v))
         if t<.42: put(ball,F.lerp(hand,t/.42)+V((0,0,.5*(t/.42)*(1-t/.42))),.075); trail.hide_render=True
         elif t>.80: put(ball,L+v*(.8+(t-.8)*24)+V((0,0,1.3)),.075); trail.hide_render=True
         else: noball()
@@ -242,7 +256,7 @@ def s_kswing(sc,t):
     tt=t+1.28; tc=timeline.CONTACT; common(sc,tt); pitcher(sc).pose(pitch(sc,tt,.35),MOUND,0); p=swing(sc,tt,tc-.05)
     batter(sc).pose(p,sc.BL,sc.yaw); thrown(sc,tt,.35,tc,False)
     if tt>tc+.09: put(ball,(-.02,-1.80,.72),.07); trail.hide_render=True
-    crowd(t,.1+.4*ez((t-.9)/.3)); u=t/1.4; look(mix((2.3,3.5,1.15),(1.9,3.2,1.1),u),(-.30,-.35,.98),33); return []
+    crowd(t,.1+.4*ez((t-.9)/.3)); u=t/1.4; look(mix((2.9*sc.m,2.5,1.15),(2.5*sc.m,2.4,1.1),u),(-.42*sc.m,-.1,.98),33); return []
 def s_kfist(sc,t):
     common(sc,t); c=pitcher(sc,'open'); k=ez(t/.35); m=sc.pm; p=dict(pel=(0,0,.60+.10*max(0,S(t*6))*(1-ez((t-1)/.4))),tr=(-6*k,0,10*k),hr=(-6*k,0,0),hR=(-.42,-.18+.06*S(t*14),1.05+.42*k),eR=(-1,.1,-.1),hL=(.32,-.16,.78)); c.pose(mir(p) if m<0 else p,MOUND+V((0,-.6,0)),8*m); batter(sc).show(False); us(SP['def'].get('C','포수'),'mask','focus').show(False); ump().show(False)
     crowd(t,.5); u=t/1.9; look(MOUND+mix((-.9*m,-4.6,.8),(-.6*m,-4.2,.95),u),MOUND+V((0,-.5,1.08)),36,1.4,MOUND+V((0,-.6,1))); return []
@@ -274,21 +288,22 @@ def innings(sc,after):
                 if q>0: o[k]=str(q)
             return o
     return [(nm[w],f(w),s[w]) for w in(a,h)]
-def setboard(name,sc):
+def setboard(name,sc,st):
     if name=='end': field.board(innings(None,True),{'win':SP['headline'] if len(SP['headline'])<12 else '승리!','lose':'수고했어요','draw':'무승부'}[SP['res']]); return
     if sc is None: field.board(innings(None,False),'플레이볼!'); return
-    d=sc.d; post=name in('home','trot'); o=d['before']['outs']; field.board(innings(sc,post),d['title'] if post and len(d['title'])<11 else '%d회%s %s'%(d['inn'],d['side'],'무사' if not o else '%d사'%o))
+    d=sc.d; on,o=st; field.board(innings(sc,on),d['title'] if on and d['runs'] and len(d['title'])<11 else '%d회%s %s'%(d['inn'],d['side'],'무사' if not o else '%d사'%o))
 
 if __name__=='__main__':
     s=setup(A.spp,W,H); ext='png' if A.step==1 else 'jpg'; s.render.image_settings.file_format='PNG' if A.step==1 else 'JPEG'; s.render.image_settings.compression=15
     shots,total=timeline.frames(SP); pi,pn=map(int,A.part.split('/')); lo,hi=total*pi//pn,total*(pi+1)//pn; lab={}; tt=time.time(); done=0; cam((0,0,1),(0,1,1),30)
     for name,f0,n,i,off in shots:
         if A.only and name not in A.only.split(','): continue
-        sc=Sc(SP['scenes'][i]) if i is not None else None; ready_=False
+        sc=Sc(SP['scenes'][i]) if i is not None else None; shown=None
         for k in range(A.step//2,n,A.step):
             f=f0+k; t=k/FPS+off; SHOT=name
             if not lo<=f<hi: continue
-            if not ready_: setboard(name,sc); ready_=True
+            st=timeline.state(SP,i,name,t) if sc else (False,0)
+            if st!=shown: setboard(name,sc,st); shown=st
             L=globals()['s_'+name](sc,t); bpy.context.view_layer.update()
             lab[f]=[(txt,q.x,1-q.y,q.z) for c,txt in L if txt for q in[w2c(s,s.camera,c.head_top)]]
             p='%s/%04d.%s'%(A.out,f,ext)
