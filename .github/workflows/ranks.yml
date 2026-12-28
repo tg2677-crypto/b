@@ -1,0 +1,30 @@
+name: 리그 순위 갱신
+on:
+  schedule:
+    - cron: '47 */3 * * *'   # 3시간마다
+  workflow_dispatch:
+  push:
+    paths: ['scripts/build-ranks.mjs', 'scripts/sheet.mjs', '.github/workflows/ranks.yml']
+permissions:
+  contents: write
+concurrency: { group: ranks, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: node scripts/build-ranks.mjs
+      - name: 만든 내용 보기
+        if: always()
+        run: git diff --stat; for f in */ranks.json; do echo "== $f"; cat "$f"; done
+      - name: 바뀐 파일만 커밋
+        if: always() && github.ref == 'refs/heads/main'
+        run: |
+          if ls */ranks.json >/dev/null 2>&1; then git add */ranks.json; fi
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git config user.name "rank-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "리그 순위 갱신"
+          git pull --rebase origin main && git push origin HEAD:main
