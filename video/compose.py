@@ -1,4 +1,5 @@
-"""자막·소리 합성: python compose.py 대본.json 프레임폴더 출력.mp4 [--sheet 확인용.png]"""
+"""자막·소리 합성: python compose.py 대본.json 프레임폴더 출력.mp4 [--sheet 확인용.png]
+소리만 새로 넣기(그림은 그대로): python compose.py 대본.json 기존영상.mp4 출력.mp4 --audio"""
 import sys,os,json,math,subprocess,glob,tempfile
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image,ImageDraw,ImageFont
@@ -71,6 +72,12 @@ for n,a,k,i,_o in SH:
 def shot(i):
     for n,a,k,sc,off in SH:
         if a<=i<a+k: return n,(i-a)/FPS+off,k/FPS,sc,a
+def title_at(n,sc):
+    """이 샷에서 결과 글자(안타! 삼진!)가 뜨는 시각. 없으면 None. 아나운서도 이때 외쳐요"""
+    s=SC[sc]; names=[x[0] for x in SH if x[3]==sc]
+    if n=='base' and 'home' in names: return None
+    if n=='drop' and s['kind']=='sac' and 'home' not in names: return 1.1
+    return {'kfist':.05,'base':.95,'dpturn':1.8,'home':timeline.home_t(s)+(.5 if timeline.big(s) else .12)}.get(n)
 def frame(i):
     im=Image.open('%s/%04d.png'%(D,i)).convert('RGB'); 
     if im.size!=(W,H): im=im.resize((W,H),Image.LANCZOS)
@@ -87,12 +94,41 @@ def frame(i):
         if n=='slow': pop(im,HIT,520 if P_L(s) else 200,330,t-timeline.HIT_T,.75,8)
         if n=='wall': pop(im,HR,360,960,t-.62,2,4)
         if n=='trot': pop(im,HR,360,960,t+.88,2.2,4)
-        names=[x[0] for x in SH if x[3]==sc]; at={'kfist':.05,'base':.95,'dpturn':1.8,'home':timeline.home_t(s)+(.5 if timeline.big(s) else .12)}.get(n)
-        if n=='drop' and s['kind']=='sac' and 'home' not in names: at=1.1
-        if at is not None and not(n=='base' and 'home' in names): pop(im,TTL[sc],W/2,1010,t-at,9)
+        at=title_at(n,sc)
+        if at is not None: pop(im,TTL[sc],W/2,1010,t-at,9)
     if i>TOTAL-14: im=Image.blend(Image.new('RGB',(W,H),(14,12,12)),im,(TOTAL-1-i)/13)
     return im
 P_L=lambda s: SP['people'].get(s['name'],{}).get('bats')=='L'
+VO=os.path.dirname(os.path.abspath(__file__))+'/voice/'      # 아나운서 음성 조각 (voice.py로 만들어요)
+def call(title):
+    """결과 글자에 맞는 음성 이름. 똑같은 것이 없으면 앞말을 하나씩 빼고 찾아요 (2점 그라운드 홈런 → 그라운드 홈런)"""
+    w=title.rstrip('!').split()
+    while w and not os.path.exists(VO+' '.join(w)+'.ogg'): w=w[1:]
+    return ' '.join(w)
+def voices():
+    """아나운서 대사 [(외칠 시각, 음성 이름들, 늦어도 되는 시간)]"""
+    o=[]
+    for j,(n,a,c,i,off) in enumerate(SH):
+        t=a/FPS
+        if n=='wide': o.append((t+.55,['플레이볼'],.5))
+        elif n=='end': o.append((t+.5,['오늘의 선수',SP['best']['name']],1.5))
+        else:
+            s=SC[i]
+            if a==FIRST[i] and s['kind']!='dp': o.append((t+.08,(['마운드에는' if s['kind']=='k' else '타석에는'] if s['top'] else [])+[s['name']],.75))      # 병살은 상대 타석이라 이름을 안 불러요
+            at=title_at(n,i)
+            if at is not None: o.append((t+at-off,[call(s['title'])],1.2))
+    return o
+def announce(sr,N):
+    """대사를 겹치지 않게 차례로 놓은 소리 한 줄"""
+    v=np.zeros(N); free=0; miss=set()
+    for t,keys,late in voices():
+        have=[k for k in keys if k and os.path.exists(VO+k+'.ogg')]; miss|={k for k in keys if k and k not in have}
+        if not have or keys[-1] not in have: continue      # 이름 음성이 없는 선수는 조용히 넘어가요
+        x=np.concatenate([np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',VO+k+'.ogg','-f','s16le','-ar',str(sr),'-ac','1','-'],capture_output=True,check=True).stdout,np.int16)/32768 for k in have]); t0=max(t,free)
+        if t0-t>late: print('아나운서 건너뜀 %.1f초'%t,have); continue
+        a=int(t0*sr); x=x[:N-a]; v[a:a+len(x)]+=x; free=t0+len(x)/sr+.06; print('아나운서 %5.2f초 (%+.2f) %s'%(t0,t0-t,' '.join(have)))
+    if miss: print('음성이 없는 말 (python video/voice.py 이름 으로 만들어요):',', '.join(sorted(miss)))
+    return v
 def audio(p):
     from scipy.signal import butter,sosfilt; from scipy.io import wavfile
     sr=44100; N=int(TOTAL/FPS*sr); r=np.random.default_rng(4); T=np.arange(N)/sr; end=TOTAL/FPS
@@ -135,8 +171,15 @@ def audio(p):
     for n,t,g in ev:
         if n in ORG: organ(t,ORG[n],.045*g)
         else: add(t,{'crack':crack,'whoosh':wh,'mitt':mitt,'ding':ding}[n],g)
+    # 아나운서: 말하는 동안 관중·반주를 줄이고, 구장 스피커처럼 살짝 울리게
+    v=announce(sr,N); m=int(.12*sr); env=np.convolve(np.abs(v)>.01,np.ones(m)/m,'same').clip(0,1); out*=1-.5*env
+    v=sosfilt(butter(2,150,'high',fs=sr,output='sos'),v)
+    for d,g,ch in((.085,.22,0),(.11,.22,1),(.21,.12,0),(.25,.12,1)): k2=int(d*sr); out[ch,k2:]+=v[:-k2]*g*1.2
+    out+=v*1.2
     out=np.tanh(out*1.1); wavfile.write(p,sr,(out.T/max(1,abs(out).max())*32000).astype(np.int16))
 if __name__=='__main__':
+    if '--audio' in sys.argv:
+        wav=tempfile.mkdtemp()+'/a.wav'; audio(wav); sys.exit(subprocess.run(['ffmpeg','-y','-loglevel','error','-i',D,'-i',wav,'-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','128k','-shortest','-movflags','+faststart',OUT]).returncode)
     if '--sheet' in sys.argv:   # 자막 위치 확인용 한 장
         have=sorted(int(os.path.basename(f)[:4]) for f in glob.glob(D+"/*.png")); im=Image.new('RGB',(9*216,((len(have)+8)//9)*384))
         for k,i in enumerate(have): im.paste(frame(i).resize((216,384)),(k%9*216,k//9*384))
