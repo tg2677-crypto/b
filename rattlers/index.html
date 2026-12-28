@@ -754,11 +754,11 @@ table.wpt td.dn{color:var(--loss)}
 .rkbox > p{margin:10px 0 14px;font-size:12px;color:var(--mute)}
 /* 경기 영상 (v82) */
 .gvid{position:relative;display:block;width:100%;margin:10px 0;padding:0;border:0;border-radius:var(--r-md);overflow:hidden;background:var(--board);aspect-ratio:16/9;cursor:pointer;text-align:left}
-.gvid img{width:100%;height:100%;object-fit:cover;display:block}
+.gvid img{width:100%;height:100%;object-fit:cover;object-position:50% 45%;display:block}
 .gvid span{position:absolute;inset:auto 0 0;padding:28px 12px 10px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.8))}
 .gvid b{display:block;font-size:16px;font-weight:700}
 .gvid small{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gvid-play{display:block;width:100%;margin-top:10px;aspect-ratio:16/9;border-radius:var(--r-md);background:#000}
+.gvid-play{display:block;width:auto;max-width:100%;height:min(66vh,calc((100vw - 28px)*16/9));margin:10px auto 0;aspect-ratio:9/16;border-radius:var(--r-md);background:#000}
 </style>
 </head>
 <body>
@@ -992,7 +992,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v85 · 리그 순위';
+const BUILD = 'v86 · 세로 경기 영상';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
@@ -1448,8 +1448,28 @@ function videoOpen(key){
   const v = videoOf(key); if(!v) return;
   pbClose(); state.pb = null;
   document.getElementById('pbBody').innerHTML = `<div class="pd-top"><div><h2 style="font-size:18px">🎬 경기 영상</h2><div class="muted" style="font-size:12px">${fmtDate(parseDate(key))} vs ${esc(v.opp)} · 기록을 바탕으로 만든 3D 영상</div></div><button class="pd-x" data-act="pb-close" aria-label="닫기">✕</button></div>
-    <video class="gvid-play" src="${videoSrc(key, 'mp4')}" poster="${videoSrc(key, 'jpg')}" controls playsinline autoplay></video><p class="muted" style="font-size:13px;margin:8px 0 0">${esc(v.title)}</p>`;
+    <video class="gvid-play" src="${videoSrc(key, 'mp4')}" poster="${videoSrc(key, 'jpg')}" controls playsinline autoplay></video><button class="sharebtn" data-act="pb-vshare" data-key="${esc(key)}">📤 카톡으로 영상 보내기</button><p class="muted" style="font-size:13px;margin:8px 0 0">${esc(v.title)}</p>`;
   document.getElementById('pb').classList.add('on');
+}
+// 영상 파일을 그대로 공유해요. 받는 동안 시간이 지나 휴대폰이 공유 창을 막으면 한 번 더 누르게 하고, 파일 공유가 안 되는 곳에서는 링크를 보내요
+const _vfile = {};
+async function videoShare(key, btn){
+  const v = videoOf(key); if(!v || btn.disabled) return;
+  const label = '📤 카톡으로 영상 보내기', url = new URL(videoSrc(key, 'mp4'), location.href).href, title = `${CONFIG.TEAM_NAME} ${v.us} : ${v.th} ${v.opp} 경기 영상`;
+  const probe = new File([''], 'a.mp4', { type: 'video/mp4' });
+  if(!(navigator.canShare && navigator.canShare({ files: [probe] }))){
+    try{ if(navigator.share){ await navigator.share({ title, url }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
+    try{ await navigator.clipboard.writeText(url); toast('영상 링크를 복사했어요. 카톡에 붙여넣어 주세요'); }catch(e){ toast('이 브라우저에서는 공유할 수 없어요. 크롬에서 열어 주세요'); }
+    return;
+  }
+  if(!_vfile[url]){
+    btn.disabled = true; btn.textContent = '영상 준비 중…';
+    try{ const r = await fetch(url); if(!r.ok) throw new Error(r.status); _vfile[url] = new File([await r.blob()], `${CONFIG.TEAM_NAME}-${key}.mp4`, { type: 'video/mp4' }); }
+    catch(e){ toast('영상을 받지 못했어요. 잠시 뒤 다시 눌러 주세요'); return; }
+    finally{ btn.disabled = false; btn.textContent = label; }
+  }
+  try{ await navigator.share({ files: [_vfile[url]], title }); btn.textContent = label; }
+  catch(e){ if(e && e.name === 'AbortError') return; btn.textContent = '✅ 준비됐어요. 한 번 더 누르면 보내요'; }
 }
 function pbOpen(key){
   const g = gamesOf().find(x => keyOf(x._d) === key); const P = g && pbBuild(g); if(!P){ toast('다시보기에 필요한 타석 기록이 없어요'); return; }
@@ -1499,6 +1519,7 @@ function pbRender(){
 function pbAct(act, el){
   if(act === 'pb-close'){ pbClose(); return; }
   if(act === 'pb-video'){ videoOpen(el.dataset.key); return; }
+  if(act === 'pb-vshare'){ videoShare(el.dataset.key, el); return; }
   const P = state.pb; if(!P) return;
   if(act === 'pb-play'){ P.playing = !P.playing; if(P.playing){ if(P.i >= P.steps.length - 1){ P.i = 0; if(P.T) p3Setup(P, P.steps[0]); } pbRender(); P.timer = setTimeout(pbTick, 400); } else { clearTimeout(P.timer); pbRender(); } return; }
   if(act === 'pb-cam'){ P.cam = (P.cam || 'auto') === 'auto' ? 'high' : 'auto'; if(P.T) P.T.camMode = P.cam; pbRender(); return; }
