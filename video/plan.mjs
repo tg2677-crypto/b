@@ -35,7 +35,7 @@ function pending() {
 }
 
 const HIT = ['hr', 'ghr', 'h3', 'h2', 'h1'];
-const KIND = { hr: '홈런', ghr: '그라운드 홈런', h3: '3루타', h2: '2루타', h1: '안타', sac: '희생플라이', k: '삼진' };
+const KIND = { hr: '홈런', ghr: '그라운드 홈런', h3: '3루타', h2: '2루타', h1: '안타', sac: '희생플라이', k: '삼진', dp: '병살' };
 export function build(dir, date, d, members, sched) {
   const team = TEAMS.find(t => t.dir === dir).name, { pbBuild } = replay(team)(d);
   const isUs = r => !r['팀'] || r['팀'] === team, on = k => d[k].filter(r => iso(r['날짜']) === date);
@@ -45,7 +45,7 @@ export function build(dir, date, d, members, sched) {
   if (!P) throw new Error('타석 기록이 없어 대본을 만들 수 없음');
   const us = N(usI.R), th = N(thI.R), away = P.away;
   const steps = P.steps, plays = [];
-  steps.forEach((s, i) => { if (s.who && s.name && !s.ev && s.kind) { const b = steps[i - 1], k = s.kind === 'hr' && /그/.test(s.raw) ? 'ghr' : s.kind; plays.push({ i, inn: s.inn, half: s.half, who: s.who, name: s.name, kind: k, dir: s.dir, runs: k === 'k' ? 0 : s.runs || 0, raw: s.raw, before: { bases: [...b.bases], outs: b.head ? 0 : Math.min(2, b.outs), score: { ...b.score } }, after: { bases: [...s.bases], outs: s.outs, score: k === 'k' ? { ...b.score } : { ...s.score } } }); } });
+  steps.forEach((s, i) => { if (s.who && s.name && !s.ev && s.kind) { const b = steps[i - 1], k = s.kind === 'hr' && /그/.test(s.raw) ? 'ghr' : s.kind === 'out' && s.who === 'th' && /병/.test(s.raw) && b.outs < 2 && b.bases[0] ? 'dp' : s.kind; plays.push({ i, inn: s.inn, half: s.half, who: s.who, name: s.name, kind: k, dir: s.dir, runs: k === 'k' ? 0 : s.runs || 0, raw: s.raw, before: { bases: [...b.bases], outs: b.head ? 0 : Math.min(2, b.outs), score: { ...b.score } }, after: { bases: [...s.bases], outs: s.outs, score: k === 'k' ? { ...b.score } : { ...s.score } } }); } });
   // 끝내기: 말 공격으로 이긴 경기의 마지막 타석이 아웃 셋 전에 끝났고, 그 타석에서 역전 점수가 났을 때
   const L = plays.at(-1);
   if (L && !away && us > th && L.who === 'us' && L.half === '말' && L.after.outs < 3 && HIT.includes(L.kind)) {
@@ -76,13 +76,15 @@ export function build(dir, date, d, members, sched) {
       if (p.walkoff) p.w += 20;
       p.turn = !!p.runs && !p.walkoff && diff < 0 && a.us > a.th ? '역전' : p.runs && diff < 0 && a.us === a.th ? '동점' : '';
     } else if (p.who === 'th' && p.kind === 'k') p.w = .8 + p.before.bases.filter(Boolean).length * .9 + (p.before.outs === 2 ? 1 : 0) + (Math.abs(diff) <= 3 ? .8 : 0) + late * .5;
+    else if (p.kind === 'dp') p.w = 2 + p.before.bases.filter(Boolean).length * .9 + (Math.abs(diff) <= 3 ? .8 : 0) + late * .5;   // 호수비는 기록에 없어서 병살로 대신해요
     else p.w = 0;
   }
-  const bat = plays.filter(p => p.who === 'us' && p.w > .9).sort((x, y) => y.w - x.w), ks = plays.filter(p => p.who === 'th' && p.w).sort((x, y) => y.w - x.w);
-  const pick = []; for (const p of bat) { if (pick.length >= 2) break; if (pick.length && p.name === pick[0].name && bat.some(q => !pick.includes(q) && q.name !== p.name && q.w > p.w * .6)) continue; pick.push(p); }
-  if (ks[0]) pick.push(ks[0]);
-  for (const p of [...bat, ...ks]) if (pick.length < (bat.length ? 3 : 2) && !pick.includes(p)) pick.push(p);
-  const top = [...pick].sort((x, y) => y.w - x.w)[0];
+  // 1분에 맞게: 우리 공격 5, 수비(삼진·병살) 3까지. 한쪽이 모자라면 다른 쪽으로 채워요
+  const by = (x, y) => y.w - x.w, bat = plays.filter(p => p.who === 'us' && p.w > 0).sort(by), ks = plays.filter(p => p.who === 'th' && p.w).sort(by);
+  const top = bat[0] && (bat[0].w > 2 || !ks[0]) ? bat[0] : ks[0], sec = p => p === top ? (p.who === 'th' ? 5 : 17) : ['k', 'dp'].includes(p.kind) ? 4.2 : p.runs ? 6.4 : 4.7;   // 대략의 길이(초), 정확한 값은 timeline.py
+  const pick = [top].filter(Boolean), put = (list, max, ok = () => true) => { for (const p of list) if (pick.filter(q => list.includes(q)).length < max && !pick.includes(p) && ok(p) && [...pick, p].reduce((a, q) => a + sec(q), 0) <= 52) pick.push(p); };
+  const fresh = p => pick.filter(q => q.name === p.name && q.who === p.who).length < 2;   // 한 선수는 두 번까지
+  put(ks, 1); put(bat, 3, p => p.w > .9 && fresh(p)); put(ks, 2); put(bat, 5, fresh); put(ks, pick.length < 5 ? 5 : 3);
   pick.sort((x, y) => x.i - y.i);
   // 그날의 투수 (이닝 수로 교체 시점 추정)
   const pits = on('boxPit').filter(isUs), pitcher = i => { let acc = 0; for (const r of pits) { const [a, b] = String(r['이닝'] || '').split('.'); const v = N(a) + N(b) / 3; if (i - 1 < acc + v - 1e-6) return r['이름']; acc += v; } return pits.at(-1)?.['이름']; };
@@ -106,7 +108,9 @@ export function build(dir, date, d, members, sched) {
     const how = p.walkoff ? '끝내기 ' : p.turn ? p.turn + ' ' : '';
     const full = /hr/.test(p.kind) ? (p.runs === 4 ? '만루홈런' : (p.runs > 1 && !p.walkoff ? p.runs + '점 ' : '') + KIND[p.kind])
       : (p.runs && p.kind !== 'sac' && !how && !p.vague ? (p.runs > 1 ? p.runs + '타점 ' : '적시 ') : '') + KIND[p.kind];
-    return { kind: p.kind, dir: p.dir || 'CF', name: p.who === 'us' ? p.name : pitcher(p.inn), half: p.who, inn: p.inn, side: p.half, runs: p.runs, top: p === top, before: p.before, after: p.after, title: how + full + '!', end: p.walkoff || false };
+    if (p.who === 'th') { const pit = pitcher(p.inn), crisis = p.kind === 'k' && p.before.outs === 2 && (p.before.bases[1] || p.before.bases[2]);
+      return { kind: p.kind, dir: p.dir || 'SS', name: p.kind === 'dp' ? def[p.dir] || pit : pit, pit, half: 'th', inn: p.inn, side: p.half, runs: 0, top: p === top, before: p.before, after: p.after, title: (crisis ? '위기 탈출 ' : '') + KIND[p.kind] + '!', end: false }; }
+    return { kind: p.kind, dir: p.dir || 'CF', name: p.name, half: 'us', inn: p.inn, side: p.half, runs: p.runs, top: p === top, before: p.before, after: p.after, title: how + full + '!', end: p.walkoff || false };
   });
   const lines = r => { const o = []; for (let i = 1; i <= 12; i++) { const v = String(r[i + '회'] ?? ''); if (v === '' && String((r === usI ? thI : usI)[i + '회'] ?? '') === '') break; o.push(v); } return o; };
   const res = us > th ? 'win' : us < th ? 'lose' : 'draw', [y, m, dd] = date.split('-').map(Number);
