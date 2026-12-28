@@ -13,14 +13,14 @@ def shots(sp):
             if top: add('hero',None,(1.9,0))
             if top and any(s['before']['bases']): add('run',None,(1.4,0))
             if top: add('pitch',None,(1.9,.5))
-            add('slow',(1.5,.75),(2.0,.4))
+            add('slow',(1.5,.75),(2.0,10/24))
             if k=='hr':
                 add('fly',(1.7,.1),(2.2,0))
                 if top: add('wall',None,(1.5,0)); add('trot',None,(1.6,0))
-                add('home',(1.9,.5),(3.3,.7))
+                add('home',(1.9,.5),(3.3+wait(s),.7))
             else:
                 add('drop',(1.6,0),(1.9,0))
-                if k=='ghr': add('home',(1.9,.5),(3.3,.7))
+                if k=='ghr': add('home',(1.9,.5),(3.3+wait(s),.7))
                 elif k=='sac': add('home',(1.8,.5),(2.6,.4)) if s['runs'] else None
                 else:
                     if top or not s['runs']: add('base',(1.5,.4),(1.7,.35))
@@ -33,7 +33,24 @@ def frames(sp):
     for n,d,i,off in shots(sp): k=round(d*FPS); o.append((n,f,k,i,off)); f+=k
     return o,f
 CONTACT=2.15          # pitch·slow 샷에서 공이 맞는 시각
-SLOW_T=lambda t: CONTACT+(-.34+t*.24 if t<1.9 else .116+(t-1.9)*.6)
+HIT_T,HOLD=34/24,3/24     # slow 샷에서 맞는 순간, 거기서 화면을 멈추는 시간(3장, 히트스톱)
+def SLOW_T(t):
+    """slow 샷 시각 → 실제 동작 시각. 맞기 전후는 느리게, 맞는 순간은 잠깐 멈춤"""
+    x=t-HIT_T
+    if x>0: x=max(0,x-HOLD)
+    return CONTACT+(x*.24 if x<.48 else .115+(x-.48)*.6)
 def big(s): return bool(s['top'] and 'hr' in s['kind'] or s['end'])      # 온 팀이 뛰어나오는 홈인
-def home_t(s): return 1.45 if big(s) else 1.10                            # home 샷에서 홈을 밟기 시작하는 시각
+STAG=.55              # 홈런 때 주자끼리 홈에 들어오는 간격(초)
+def wait(s): return .35*sum(1 for x in s['before']['bases'] if x) if big(s) and 'hr' in s['kind'] else 0
+def home_t(s): return 1.45+wait(s) if big(s) else 1.10                    # home 샷에서 홈을 밟기 시작하는 시각
 BOARD_T=.5            # board 샷에서 숫자가 바뀌는 시각
+def state(sp,i,n,t):
+    """이 순간의 (점수 반영 여부, 아웃 수). 위쪽 점수판(compose)과 3D 전광판(render)이 같이 써서 늘 같은 장에서 바뀐다"""
+    s=sp['scenes'][i]; names=[x[0] for x in shots(sp) if x[2]==i]; k=s['kind']; t+=1e-6
+    if k=='k': on=n=='kfist'
+    elif k=='dp': on=n=='dpturn' and t>=1.75
+    elif n=='board': on=t>=BOARD_T
+    elif 'board' in names: on=False
+    elif 'home' in names: on=n=='home' and t>=home_t(s)+(.42 if big(s) else .1)
+    else: on=n=='base'
+    return on,min(2,s['before']['outs']+({'k':1,'sac':1,'dp':2}.get(k,0) if on else 0))
