@@ -731,6 +731,26 @@ table.wpt td.dn{color:var(--loss)}
 .ta-row:last-child,.ta-inn:last-of-type{border-bottom:0}
 .ta-row b{white-space:nowrap;font-size:15px}
 .ta-row span small{display:block}
+/* 리그 순위 (v85) */
+.rkline{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:14px 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
+.rkline .rl-r{flex:none;font-size:24px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.rkline .rl-r small{font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0}
+.rkline .rl-t{flex:1;min-width:0}
+.rkline .rl-t b{display:block;font-size:15px}
+.rkline .rl-t small{display:block;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rkmv{font-size:13px;font-weight:700;white-space:nowrap}
+.rkmv.u{color:var(--win)}.rkmv.d{color:var(--loss)}.rkmv.s{color:var(--mute)}
+.rkbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:0 16px;margin:12px 0}
+.rkbox summary{min-height:48px;display:flex;align-items:center;font-size:15px;font-weight:700;cursor:pointer}
+.rkbox h3{margin:14px 0 4px;font-size:14px}
+.rkbox .seg{flex-wrap:wrap;margin:0 0 8px}
+.rkbox svg{display:block;width:100%;height:auto}
+.rkt{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;margin:4px 0 0}
+.rkt th{padding:8px 3px;font-size:12px;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line)}
+.rkt td{padding:9px 3px;text-align:center;border-bottom:1px solid var(--line)}
+.rkt th:nth-child(2),.rkt td:nth-child(2){text-align:left}
+.rkt tr.us td{font-weight:800;background:color-mix(in srgb,var(--amber) 22%,transparent)}
+.rkbox > p{margin:10px 0 14px;font-size:12px;color:var(--mute)}
 /* 경기 영상 (v82) */
 .gvid{position:relative;display:block;width:100%;margin:10px 0;padding:0;border:0;border-radius:var(--r-md);overflow:hidden;background:var(--board);aspect-ratio:16/9;cursor:pointer;text-align:left}
 .gvid img{width:100%;height:100%;object-fit:cover;display:block}
@@ -938,6 +958,8 @@ function demoData(){
       {날짜:d(-7), 타순:'2', 이름:'장태양', 포지션:'중견수', 비고:''},
       {날짜:d(-7), 타순:'3', 이름:'김민수', 포지션:'투수', 비고:'선발'}
     ],
+    ranks: [{ year: t.getFullYear(), name: '샘플 리그', asof: d(-7), hist: [[d(-21), 3], [d(-14), 4], [d(-7), 2]],
+      table: [['블루웨일즈', 3, 0], [CONFIG.TEAM_NAME, 2, 1], ['이글스 BC', 1, 2], ['레드삭스 야구단', 0, 3]].map(([n, w, l], i) => ({ r: i + 1, t: n, g: 3, w, l, d: 0, p: w * 3, ...(i === 1 && { us: 1 }) })) }],
     rec: {
       boxPit: [
         {날짜:d(-1), 상대팀:'연습경기', 팀:CONFIG.TEAM_NAME, 이름:'김민수', 결과:'', 이닝:'5', 피안타:'9', 실점:'5', 자책:'3', '4사구':'4', 삼진:'4'},
@@ -952,7 +974,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v84 · 가락불스 기록 출처';
+const BUILD = 'v85 · 리그 순위';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
@@ -994,6 +1016,7 @@ async function load(){
   try{
     const recKeys = Object.keys(CONFIG.REC_TABS);
     const vids = fetch('videos/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => (state.data && state.data.videos) || {}); // 경기 영상 목록 (.github/workflows/videos.yml이 만들어요)
+    const ranks = fetch('ranks.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).then(j => j.leagues || []).catch(() => (state.data && state.data.ranks) || []); // 리그 순위 (.github/workflows/ranks.yml이 만들어요)
     const [members, schedule, lineup, attendRaw, votes, preds, opp, oppRecent, goals, ...recRows] = await Promise.all([
       ...Object.values(CONFIG.TABS).map(n => loadTab(n)),
       loadTab(CONFIG.ATTEND_TAB).catch(() => []),
@@ -1007,7 +1030,7 @@ async function load(){
     const rec = {}; recKeys.forEach((k, i) => rec[k] = recRows[i] || []);
     // 날짜·상대팀이 빈 줄(예: 이닝스코어의 상대팀 줄)은 바로 위 줄 값을 이어받아요
     Object.values(rec).forEach(rows => { let prev = null; rows.forEach(r => { if(!('날짜' in r)) return; if(!String(r['날짜'] || '').trim() && prev){ r['날짜'] = prev['날짜']; if(!String(r['상대팀'] || '').trim()) r['상대팀'] = prev['상대팀']; } else prev = r; }); }); // fillDown
-    state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, goals, rec, videos: await vids}; await addPastSeasons(rec); applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
+    state.data = {members, schedule, lineup, attend: cleanAttend(attendRaw), votes, preds, opp, oppRecent, goals, rec, videos: await vids, ranks: await ranks}; await addPastSeasons(rec); applyPending(); state.loaded = true; state.offline = false; state.lastLoad = Date.now();
     writeCache(state.data);
     loadPitExt();
   }catch(e){
@@ -1885,13 +1908,46 @@ function yearBar(){
   if(ys.length < 2) return '';
   return `<div class="seg" style="margin:12px 0 0" role="group" aria-label="연도">${ys.map(y => `<button data-act="rec-year" data-y="${y}" aria-pressed="${cur === y}">${y}년</button>`).join('')}</div>`;
 }
+/* ---------- 리그 순위 ----------
+   <팀폴더>/ranks.json: 리그마다 지금 순위표(table)와 날짜별 우리 순위(hist) */
+const rkUs = l => l.table.find(t => t.us);
+const rkOf = y => ((state.data && state.data.ranks) || []).filter(l => rkUs(l) && (!y || String(l.year) === y));
+const rkWhen = l => l.year < new Date().getFullYear() ? '최종' : l.asof ? `${pitMd(l.asof)} 기준` : '';
+const rkRec = t => `${t.w}승 ${t.l}패${t.d ? ` ${t.d}무` : ''}`;
+function rkMove(l){
+  const h = l.hist || []; if(h.length < 2 || pitDay(keyOf(today0())) - pitDay(l.asof) > 21) return ''; // 리그가 끝난 지 오래면 빼요
+  const n = h[h.length - 2][1] - h[h.length - 1][1];
+  return n > 0 ? `<span class="rkmv u">▲ ${n}계단</span>` : n < 0 ? `<span class="rkmv d">▼ ${-n}계단</span>` : '<span class="rkmv s">변동 없음</span>';
+}
+function rankLine(){ // 일정 탭 맨 위 한 줄
+  const l = rkOf()[0]; if(!l) return ''; const t = rkUs(l);
+  return `<button class="rkline" data-act="goto-rank"><span class="rl-r">${t.r}위<small> / ${l.table.length}팀</small></span><span class="rl-t"><b>${rkRec(t)}</b><small>${l.year} ${esc(l.name)} · ${rkWhen(l)}</small></span>${rkMove(l)}<span class="muted" aria-hidden="true">›</span></button>`;
+}
+function rankSvg(l){
+  const h = l.hist || [], n = l.table.length; if(h.length < 2) return '';
+  const W = 320, H = 130, L = 30, R = 38, T = 14, B = 22, x = i => L + (W - L - R) * i / (h.length - 1), y = r => T + (H - T - B) * (r - 1) / Math.max(1, n - 1), last = h[h.length - 1];
+  const grid = [1, Math.round((n + 1) / 2), n].map(r => `<line x1="${L}" x2="${W - R}" y1="${y(r).toFixed(1)}" y2="${y(r).toFixed(1)}" stroke="var(--line)"/><text x="${L - 6}" y="${(y(r) + 3.5).toFixed(1)}" font-size="10" text-anchor="end" fill="var(--mute)">${r}위</text>`).join('');
+  const lab = [...new Set([0, Math.floor((h.length - 1) / 2), h.length - 1])].map((i, k, a) => `<text x="${x(i).toFixed(1)}" y="${H - 5}" font-size="10" text-anchor="${k === 0 ? 'start' : k === a.length - 1 ? 'end' : 'middle'}" fill="var(--mute)">${pitMd(h[i][0])}</text>`).join('');
+  return `<h3>순위 흐름</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${pitMd(h[0][0])} ${h[0][1]}위에서 ${pitMd(last[0])} ${last[1]}위">${grid}<polyline points="${h.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--chip-on)" stroke-width="2" stroke-linejoin="round"/>${h.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="${i === h.length - 1 ? 4 : 2.2}" fill="var(--chip-on)"/>`).join('')}<text x="${W - R + 7}" y="${(y(last[1]) + 4).toFixed(1)}" font-size="12" font-weight="800" fill="var(--ink)">${last[1]}위</text>${lab}</svg>`;
+}
+function rankBox(){ // 기록 탭 순위표
+  const Ls = rkOf(curYear()); if(!Ls.length) return '';
+  const l = Ls.find(x => x.name === state.rkName) || Ls[0], t = rkUs(l);
+  return `<details class="rkbox" id="rkbox"${state.rkOpen ? ' open' : ''}><summary>리그 순위표 · ${t.r}위 / ${l.table.length}팀</summary>
+    ${Ls.length > 1 ? `<div class="seg" role="group" aria-label="리그">${Ls.map(x => `<button data-act="rank-lg" data-name="${esc(x.name)}" aria-pressed="${x === l}">${esc(x.name)}</button>`).join('')}</div>` : `<div class="muted" style="font-size:13px">${l.year} ${esc(l.name)}</div>`}
+    ${rankSvg(l)}
+    <table class="rkt"><thead><tr><th>순위</th><th>팀</th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승점</th></tr></thead><tbody>${l.table.map(r => `<tr${r.us ? ' class="us"' : ''}><td>${r.r}</td><td>${esc(r.t)}</td><td>${r.g}</td><td>${r.w}</td><td>${r.l}</td><td>${r.d}</td><td>${r.p}</td></tr>`).join('')}</tbody></table>
+    <p>${rkWhen(l)} · 이 리그 경기만 센 성적이에요. 대회 경기는 빠져서 위 시즌 전체 승패와 다를 수 있어요.</p></details>`;
+}
 function viewRecord(){
   const t = recOf('team'); const tv = {}; t.forEach(r => tv[r['항목']] = r['값']);
+  const rk = rkOf(curYear())[0];
   let h = yearBar();
   if(t.length){
-    h += `<div class="sumrow"><div><b>${esc(tv['순위'] || '-')}</b><span>순위</span></div><div><b>${esc(tv['승'] ?? '-')}-${esc(tv['패'] ?? '-')}${tv['무'] && tv['무'] !== '0' ? '-' + esc(tv['무']) : ''}</b><span>승-패</span></div><div><b>${esc(tv['득점'] ?? '-')}</b><span>득점</span></div><div><b>${esc(tv['실점'] ?? '-')}</b><span>실점</span></div></div>`;
+    h += `<div class="sumrow"><div><b>${rk ? rkUs(rk).r + '위' : esc(tv['순위'] || '-')}</b><span>순위</span></div><div><b>${esc(tv['승'] ?? '-')}-${esc(tv['패'] ?? '-')}${tv['무'] && tv['무'] !== '0' ? '-' + esc(tv['무']) : ''}</b><span>승-패</span></div><div><b>${esc(tv['득점'] ?? '-')}</b><span>득점</span></div><div><b>${esc(tv['실점'] ?? '-')}</b><span>실점</span></div></div>`;
     if(tv['리그']) h += `<p class="muted" style="font-size:12px;margin:6px 0 0">${esc(tv['리그'])}</p>`;
   }
+  h += rankBox();
   h += `<div class="seg recseg"><button data-act="rec-sub" data-sub="bat" aria-pressed="${state.recSub === 'bat'}">타자</button><button data-act="rec-sub" data-sub="pit" aria-pressed="${state.recSub === 'pit'}">투수</button><button data-act="rec-sub" data-sub="adv" aria-pressed="${state.recSub === 'adv'}">📊 고급</button><button data-act="rec-sub" data-sub="aw" aria-pressed="${state.recSub === 'aw'}">🏆 시상·전적</button></div>` + (state.recSub === 'aw' ? awardsView() : state.recSub === 'adv' ? advView() : (state.recSub === 'pit' ? pitCareHtml() : '') + statTable(state.recSub));
   return h;
 }
@@ -3400,7 +3456,7 @@ function viewSchedule(){
   const past = all.filter(isDone).sort((a,b) => b._d - a._d);
   if(!all.length) return `<div class="empty">아직 등록된 일정이 없어요.<br>구글 시트의 “일정” 탭에 경기를 추가해 보세요.</div>`;
 
-  let html = '', off = '';
+  let html = rankLine(), off = '';
   if(!upcoming.length){
     // 예정 경기가 없을 때: 시즌 돌아보기. 막 끝난 경기는 MVP 투표가 먼저 보이게 그 아래로 내려요
     html += seasonBoard();
@@ -4110,6 +4166,8 @@ document.addEventListener('click', e => {
   else if(act === 'adv-stat'){ state.advStat = el.dataset.k; rerenderKeepScroll(); }
   else if(act === 'sort'){ state.recSort[el.dataset.kind] = el.dataset.col; render(); }
   else if(act === 'lineup-key'){ if(!el.dataset.key) return; state.lineupKey = el.dataset.key; render(); }
+  else if(act === 'goto-rank'){ const l = rkOf()[0]; state.year = String(l.year); state.rkName = l.name; state.rkOpen = true; state.tab = 'record'; render(); const b = document.getElementById('rkbox'); if(b) window.scrollTo(0, Math.max(0, b.getBoundingClientRect().top + window.scrollY - 80)); }
+  else if(act === 'rank-lg'){ state.rkName = el.dataset.name; state.rkOpen = true; rerenderKeepScroll(); }
   else if(act === 'goto-season'){ state.year = defYear(); state.recSub = 'aw'; state.tab = 'record'; render(); window.scrollTo(0, 0); }
   else if(act === 'goto-ana'){ state.anaKey = el.dataset.key; state.tab = 'analysis'; render(); window.scrollTo(0, 0); }
   else if(act === 'ana-pick'){ state.anaKey = el.dataset.key; rerenderKeepScroll(); }
