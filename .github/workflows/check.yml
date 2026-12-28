@@ -3,7 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths-ignore: ['*/calendar.ics', '*/seasons/*.json', '*/videos/**']
+    paths-ignore: ['*/calendar.ics', '*/seasons/*.json', '*/ranks.json', '*/videos/**']
   workflow_dispatch:
 jobs:
   check:
@@ -15,7 +15,7 @@ jobs:
       - name: 팀 페이지가 원본(src/)에서 만든 그대로인지
         run: node scripts/build-pages.mjs --check
       - name: 문법·형식·공통 코드 점검
-        run: node scripts/check.mjs && node scripts/charis-sync/test.mjs
+        run: node scripts/check.mjs && node scripts/uniqueplay-sync/test.mjs
       - name: Playwright 설치
         run: npm i --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
       - name: 화면 점검 (샘플 데이터로 탭 전부 열기)

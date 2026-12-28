@@ -1,9 +1,9 @@
-// 유니크플레이에서 읽은 경기 글(extract.js 결과) → 카리스 시트에 넣을 줄로 바꿔요.
-// 실행: node scripts/charis-sync/build.mjs 2027-02-13 game.txt "상대팀 이름"   (연도는 화면에 없어서 날짜를 같이 줘요)
-// 값이 서로 안 맞으면 아무것도 내놓지 않고 이유를 알려요. 시즌 기록은 보관본(charis/seasons)과 합쳐서 새로 계산해요.
+// 유니크플레이에서 읽은 경기 글(extract.js 결과) → 팀 시트에 넣을 줄로 바꿔요. (카리스·가락불스)
+// 실행: node scripts/uniqueplay-sync/build.mjs charis 2027-02-13 game.txt "상대팀 이름"   (연도는 화면에 없어서 날짜를 같이 줘요)
+// 값이 서로 안 맞으면 아무것도 내놓지 않고 이유를 알려요. 시즌 기록은 보관본(<팀폴더>/seasons)과 합쳐서 새로 계산해요.
 import { readFileSync, existsSync } from 'node:fs';
 
-const US = '카리스', ERA_INN = 7;
+const TEAMS = { charis: '카리스', Garak: '가락불스' }, ERA_INN = 7;   // 팀 폴더: 유니크플레이와 시트에 적힌 우리 팀 이름
 const num = v => parseFloat(v) || 0;
 const r3 = x => x.toFixed(3), r2 = x => x.toFixed(2);
 const outsOf = ip => { const [a, b] = String(ip).split('.'); return num(a) * 3 + num(b); };   // 3.1 = 3⅓이닝
@@ -48,9 +48,9 @@ export function parse(text) {
 }
 
 // 화면에 적힌 합계끼리 맞는지 (한 칸이라도 잘못 읽으면 걸려요)
-export function check(g) {
+export function check(g, US) {
   const bad = [], eq = (what, a, b) => { if (num(a) !== num(b)) bad.push(`${what}: ${a} ≠ ${b}`); };
-  if (g.inn?.length !== 2 || !g.inn.some(i => i.team === US) || g.inn.some(i => !g.teams[i.team])) return ['이닝 점수표에서 카리스와 상대팀을 찾지 못함'];
+  if (g.inn?.length !== 2 || !g.inn.some(i => i.team === US) || g.inn.some(i => !g.teams[i.team])) return [`이닝 점수표에서 ${US}와 상대팀을 찾지 못함`];
   const ks = {};
   for (const { team, o } of g.inn) {
     const T = g.teams[team], P = g.teams[g.inn.find(i => i.team !== team).team];
@@ -74,7 +74,7 @@ export function check(g) {
   return bad;
 }
 
-export function toRows(date, g) {
+export function toRows(date, g, US) {
   const [a, b] = g.inn, us = a.team === US ? a : b, op = us === a ? b : a, side = us === a ? '선공' : '후공';
   const box = [], pit = [], pa = [], inn = [];
   for (const i of [us, op]) {
@@ -117,8 +117,8 @@ function share(pitchers, oppPa) {
   return ps;
 }
 
-// 그 해 카리스 경기 전체로 시즌 기록을 다시 계산해요
-export function season(T, status = {}) {
+// 그 해 우리 팀 경기 전체로 시즌 기록을 다시 계산해요
+export function season(T, US, status = {}) {
   const key = r => r['날짜'] + '|' + r['상대팀'];
   const games = [...new Set(T['이닝스코어'].map(key))], n = games.length, bat = {}, pit = {};
   const team = { w: 0, l: 0, d: 0, rf: 0, ra: 0 };
@@ -155,15 +155,15 @@ export function season(T, status = {}) {
 }
 
 if (process.argv[1]?.endsWith('build.mjs')) {
-  const [date, file, sheetOpp] = process.argv.slice(2), fail = m => { console.error('중단: ' + m); process.exit(1); };
-  if (!/^\d{4}-\d\d-\d\d$/.test(date || '') || !file) fail('사용법: build.mjs YYYY-MM-DD game.txt [시트에 적힌 상대팀 이름] (한 번에 한 경기)');
+  const [dir, date, file, sheetOpp] = process.argv.slice(2), US = TEAMS[dir], fail = m => { console.error('중단: ' + m); process.exit(1); };
+  if (!US || !/^\d{4}-\d\d-\d\d$/.test(date || '') || !file) fail('사용법: build.mjs charis|Garak YYYY-MM-DD game.txt [시트에 적힌 상대팀 이름] (한 번에 한 경기)');
   const g = parse(readFileSync(file, 'utf8'));
   if (g.when?.slice(0, 5) !== date.slice(5).replace('-', '.')) fail(`날짜가 다름: 화면 ${g.when}, 요청 ${date}`);
-  const bad = check(g); if (bad.length) fail('값이 맞지 않음\n - ' + bad.join('\n - '));
+  const bad = check(g, US); if (bad.length) fail('값이 맞지 않음\n - ' + bad.join('\n - '));
   // 유니크플레이와 시트의 상대팀 이름이 다르면 시트 이름으로 통일 (페이지가 날짜+상대팀으로 일정과 기록을 이어요)
   if (sheetOpp) for (const i of g.inn) if (i.team !== US && i.team !== sheetOpp) { g.teams[sheetOpp] = g.teams[i.team]; i.team = sheetOpp; }
-  const { schedule, tabs } = toRows(date, g), y = date.slice(0, 4);
-  const read = y => existsSync(`charis/seasons/${y}.json`) ? JSON.parse(readFileSync(`charis/seasons/${y}.json`, 'utf8')) : null;
+  const { schedule, tabs } = toRows(date, g, US), y = date.slice(0, 4);
+  const read = y => existsSync(`${dir}/seasons/${y}.json`) ? JSON.parse(readFileSync(`${dir}/seasons/${y}.json`, 'utf8')) : null;
   const old = read(y), last = old || read(y - 1), all = {}, append = {};
   for (const t in HEAD) {
     const was = old?.[KEY[t]] ? objs(old[KEY[t]].head, old[KEY[t]].rows) : [];
@@ -172,7 +172,7 @@ if (process.argv[1]?.endsWith('build.mjs')) {
     append[t] = has ? '이미 있음 (넣지 말 것)' : tabs[t];
   }
   const st = last?.seasonBat ? Object.fromEntries(objs(last.seasonBat.head, last.seasonBat.rows).map(r => [r['이름'], r['소속구분']])) : {};
-  const S = season(all, st);
+  const S = season(all, US, st);
   // 지난 내용이 더 길었으면 남는 줄을 빈칸으로 덮어요
   const pad = (rows, w, min) => { while (rows.length < min) rows.push(Array(w).fill('')); return rows; };
   const out = {
@@ -181,7 +181,13 @@ if (process.argv[1]?.endsWith('build.mjs')) {
     '시즌_투수!A2': pad(S.pitRows, 17, last?.seasonPit?.rows.length || 0),
     '팀기록(항목 이름에 맞춰)': S.teamRows
   };
-  // 숫자를 그대로 넣으면 글자 칸과 섞여 페이지에서 빈칸이 될 수 있어서 모두 글자로 내놓아요
-  const text = v => JSON.stringify(v, (k, x) => typeof x === 'number' ? String(x) : x);
-  for (const [k, v] of Object.entries(out)) { console.log('## ' + k); if (k === '추가') for (const [t, r] of Object.entries(v)) console.log('# ' + t + '\n' + text(r)); else console.log(text(v)); }
+  // 한 열에 글자와 숫자가 섞이면 페이지에서 빈칸이 될 수 있어서, 그 시트에 이미 있는 형식에 맞춰요
+  // 카리스: 모두 글자 / 가락불스: 아래 열부터 숫자 (예전 자동 동기화가 숫자로 넣어 둠)
+  const NUM_FROM = { 박스스코어: 7, 박스_투수: 6, 타석기록: 5, '시즌_타자!A2': 2, '시즌_투수!A2': 1, '팀기록(항목 이름에 맞춰)': 1 };
+  const asCell = (tab, x, i) => {
+    const isNum = dir === 'Garak' && i >= (NUM_FROM[tab] ?? 99) && !(tab === '시즌_투수!A2' && i === 4) && x !== '' && !isNaN(x);
+    return isNum ? Number(x) : String(x);
+  };
+  const text = (tab, v) => JSON.stringify(Array.isArray(v) ? v.map(r => r.map((x, i) => asCell(tab, x, i))) : v);
+  for (const [k, v] of Object.entries(out)) { console.log('## ' + k); if (k === '추가') for (const [t, r] of Object.entries(v)) console.log('# ' + t + '\n' + text(t, r)); else console.log(text(k, v)); }
 }

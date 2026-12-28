@@ -732,7 +732,7 @@ table.wpt td.dn{color:var(--loss)}
 .ta-row:last-child,.ta-inn:last-of-type{border-bottom:0}
 .ta-row b{white-space:nowrap;font-size:15px}
 .ta-row span small{display:block}
-/* 리그 순위 (v84) */
+/* 리그 순위 (v85) */
 .rkline{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:14px 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
 .rkline .rl-r{flex:none;font-size:24px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
 .rkline .rl-r small{font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0}
@@ -993,7 +993,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v84 · 리그 순위';
+const BUILD = 'v85 · 리그 순위';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
