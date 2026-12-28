@@ -10,19 +10,20 @@ const FROM = 2026;   // 이 연도부터 보여 줘요
 const num = v => parseFloat(v) || 0;
 const day = v => { const d = parseDate(v); return d ? `${d[0]}-${String(d[1]).padStart(2, '0')}-${String(d[2]).padStart(2, '0')}` : ''; };
 
-// 끝난 경기 [{date, a, b, as, bs}] 로 날짜마다 us의 순위를 계산 (승점이 같으면 공동 순위)
+// 끝난 경기 [{date, a, b, win}] (win = 이긴 팀, 무승부는 빈칸) 로 날짜마다 us의 순위를 계산 (승점이 같으면 공동 순위)
 export function history(games, teams, us, pt) {
   const p = Object.fromEntries(teams.map(t => [t, 0])), out = [];
   for (const date of [...new Set(games.map(g => g.date))].sort()) {
     for (const g of games) if (g.date === date) {
-      p[g.a] += g.as > g.bs ? pt.win : g.as < g.bs ? pt.lose : pt.draw;
-      p[g.b] += g.bs > g.as ? pt.win : g.bs < g.as ? pt.lose : pt.draw;
+      p[g.a] += !g.win ? pt.draw : g.win === g.a ? pt.win : pt.lose;
+      p[g.b] += !g.win ? pt.draw : g.win === g.b ? pt.win : pt.lose;
     }
     out.push([date, 1 + teams.filter(t => p[t] > p[us]).length]);
   }
   return out;
 }
 
+// 점수가 아니라 사이트가 정한 승리 팀으로 세요 (몰수 등으로 점수와 승패가 다른 경기가 있어요)
 async function nice(team) {
   const get = async path => {
     const r = await fetch('http://www.nicecatch.kr' + path, { signal: AbortSignal.timeout(30000) });
@@ -38,8 +39,8 @@ async function nice(team) {
       const me = rank.find(r => r.teamId === team);
       if (!me || !me.count) continue;
       const games = (await get(`/api/league/league/${l.leagueId}/scheduleGame`))
-        .filter(g => !g.isCancel && g.game && g.game.visitScore != null && g.game.homeScore != null && (g.game.winTeamId || g.game.gameDraw))
-        .map(({ game: g }) => ({ date: new Date(Date.parse(g.startTime) + 9 * 3600e3).toISOString().slice(0, 10), a: g.visitTeamId, b: g.homeTeamId, as: num(g.visitScore), bs: num(g.homeScore) }));
+        .filter(g => !g.isCancel && g.game && (g.game.winTeamId || g.game.gameDraw))
+        .map(({ game: g }) => ({ date: new Date(Date.parse(g.startTime) + 9 * 3600e3).toISOString().slice(0, 10), a: g.visitTeamId, b: g.homeTeamId, win: g.gameDraw ? '' : g.winTeamId }));
       const ids = rank.map(r => r.teamId), known = games.filter(g => ids.includes(g.a) && ids.includes(g.b));
       let hist = history(known, ids, team, pt);
       // 다시 계산한 마지막 순위가 사이트 순위와 다르면(몰수·벌점 등) 흐름은 믿을 수 없으니 지금 순위만 써요
