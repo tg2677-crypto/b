@@ -181,7 +181,13 @@ if (process.argv[1]?.endsWith('build.mjs')) {
     '시즌_투수!A2': pad(S.pitRows, 17, last?.seasonPit?.rows.length || 0),
     '팀기록(항목 이름에 맞춰)': S.teamRows
   };
-  // 숫자를 그대로 넣으면 글자 칸과 섞여 페이지에서 빈칸이 될 수 있어서 모두 글자로 내놓아요
-  const text = v => JSON.stringify(v, (k, x) => typeof x === 'number' ? String(x) : x);
-  for (const [k, v] of Object.entries(out)) { console.log('## ' + k); if (k === '추가') for (const [t, r] of Object.entries(v)) console.log('# ' + t + '\n' + text(r)); else console.log(text(v)); }
+  // 한 열에 글자와 숫자가 섞이면 페이지에서 빈칸이 될 수 있어서, 그 시트에 이미 있는 형식에 맞춰요
+  // 카리스: 모두 글자 / 가락불스: 아래 열부터 숫자 (예전 자동 동기화가 숫자로 넣어 둠)
+  const NUM_FROM = { 박스스코어: 7, 박스_투수: 6, 타석기록: 5, '시즌_타자!A2': 2, '시즌_투수!A2': 1, '팀기록(항목 이름에 맞춰)': 1 };
+  const asCell = (tab, x, i) => {
+    const isNum = dir === 'Garak' && i >= (NUM_FROM[tab] ?? 99) && !(tab === '시즌_투수!A2' && i === 4) && x !== '' && !isNaN(x);
+    return isNum ? Number(x) : String(x);
+  };
+  const text = (tab, v) => JSON.stringify(Array.isArray(v) ? v.map(r => r.map((x, i) => asCell(tab, x, i))) : v);
+  for (const [k, v] of Object.entries(out)) { console.log('## ' + k); if (k === '추가') for (const [t, r] of Object.entries(v)) console.log('# ' + t + '\n' + text(t, r)); else console.log(text(k, v)); }
 }
