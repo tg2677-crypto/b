@@ -80,7 +80,7 @@ export function build(dir, date, d, members, sched) {
     else p.w = 0;
   }
   // 1분에 맞게: 우리 공격 5, 수비(삼진·병살) 3까지. 한쪽이 모자라면 다른 쪽으로 채워요
-  const by = (x, y) => y.w - x.w, bat = plays.filter(p => p.who === 'us' && p.w > 0).sort(by), ks = plays.filter(p => p.who === 'th' && p.w).sort(by);
+  const by = (x, y) => y.w - x.w, bat = plays.filter(p => p.who === 'us' && p.w > 0).sort(by), ks = on('boxPit').some(isUs) ? plays.filter(p => p.who === 'th' && p.w).sort(by) : [];   // 투수 기록이 없으면 누가 던졌는지 몰라 수비 장면은 빼요
   const top = bat[0] && (bat[0].w > 2 || !ks[0]) ? bat[0] : ks[0], sec = p => p === top ? (p.who === 'th' ? 5 : 17) : ['k', 'dp'].includes(p.kind) ? 4.2 : p.runs ? 6.4 : 4.7;   // 대략의 길이(초), 정확한 값은 timeline.py
   const pick = [top].filter(Boolean), put = (list, max, ok = () => true) => { for (const p of list) if (pick.filter(q => list.includes(q)).length < max && !pick.includes(p) && ok(p) && [...pick, p].reduce((a, q) => a + sec(q), 0) <= 52) pick.push(p); };
   const fresh = p => pick.filter(q => q.name === p.name && q.who === p.who).length < 2;   // 한 선수는 두 번까지

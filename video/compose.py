@@ -30,7 +30,7 @@ def bug(score,inn,outs,bases):
         for (x,y),on in zip(((335,50),(316,31),(297,50)),bases): d.polygon([(x,y-13),(x+13,y),(x,y+13),(x-13,y)],fill=GO if on else (255,255,255,55))
     _b[k]=im; return im
 def lower(l1,l2,num=None):
-    f1,f2=fit('bh.ttf',50,l1,430),ft('p.otf',25); nw=max(112,int(ft('gr.ttf',64).getlength(num))+36) if num else 0; w=int(max(f1.getlength(l1),f2.getlength(l2)))+56+nw; im=Image.new('RGBA',(w,122)); d=ImageDraw.Draw(im); x=28
+    nw=max(112,int(ft('gr.ttf',64).getlength(num))+36) if num else 0; f1,f2=fit('bh.ttf',50,l1,430),fit('p.otf',25,l2,592-nw); w=int(max(f1.getlength(l1),f2.getlength(l2)))+56+nw; im=Image.new('RGBA',(w,122)); d=ImageDraw.Draw(im); x=28
     d.rounded_rectangle((0,0,w-1,121),14,fill=DK+(238,))
     if num: d.rounded_rectangle((0,0,nw,121),14,fill=GO+(255,)); d.rectangle((nw-20,0,nw,121),fill=GO+(255,)); tx(d,(nw/2,60),num,ft('gr.ttf',64),DK,'mm'); x=nw+24
     tx(d,(x,42),l1,f1,CR); tx(d,(x,91),l2,f2,GO); return im
@@ -151,6 +151,7 @@ def audio(p):
         if n=='kswing': k+=[(t+.6,.08),(t+.95,.5*g)]; ev+=[('whoosh',t+.72,.4),('mitt',t+.98,.7)]
         if n=='kfist': k+=[(t+.2,.8*g),(t+L,.45*g)]; ev.append(('riff',t+.05,.9))
         if n=='end': q=.7 if SP['res']=='win' else .28; k+=[(t+.5,q),(t+4,q*.65),(end,0)]; ev.append(('end' if SP['res']=='win' else 'calm',t+.35,1))
+        k[k0:]=[(x,y) for x,y in k[k0:] if x>=a/FPS]      # 앞을 잘라낸 샷의 함성이 앞 샷에 끼어들지 않게
     k=sorted((max(0,x),y) for x,y in k); out=crowd*.16*np.interp(T,*zip(*k))*(1+.12*np.sin(T*5.1)*np.sin(T*1.7))
     def add(t,x,g=1):
         a=max(0,int(t*sr)); x=x[:max(0,N-a)]; out[:,a:a+len(x)]+=x*g
