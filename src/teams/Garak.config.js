@@ -6,6 +6,7 @@ const CONFIG = {
   WX_LAT: 37.4955, WX_LON: 127.1180, WX_PLACE: '송파구',   // 날씨 기본 위치 (일정 탭에 위도·경도 열을 넣으면 그 경기만 그 위치)
   DESC: '서울 송파구',
   SOURCE: '모션베이스볼(2026년까지), 유니크플레이(2027년부터)',   // 기록 출처. 유니크플레이 약관(제22조 4항)이 출처를 밝히는 조건이라 지우지 말 것
+  GCAL_ID: '6b2440333cf41cae827ec5096c95f38505d0e2124c440490329f45782d449ec1@group.calendar.google.com',   // 연동 버튼이 구독하는 공개 구글 캘린더 "2027 가락불스" (해가 바뀌면 확인)
   TABS: { members: '팀원', schedule: '일정', lineup: '라인업' },
   REC_TABS: { boxBat: '박스스코어', boxPit: '박스_투수', innings: '이닝스코어', seasonBat: '시즌_타자', seasonPit: '시즌_투수', team: '팀기록', pa: '타석기록' },  // 기록 탭(없어도 괜찮아요)
   VOTE_TAB: 'MVP투표',
