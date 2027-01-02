@@ -974,7 +974,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v88 · 캘린더 연동을 팀 구글 캘린더로';
+const BUILD = 'v89 · 상대 분석에 지난 시즌 기록 표시';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
@@ -3184,8 +3184,9 @@ function oppCard(g){
   let rows, note, teamLine = '';
   if(site.length){
     rows = site.filter(r => r['구분'] !== '팀').map(r => ({ ...r, 타율: N(r['타율']), 출루율: N(r['출루율']), OPS: N(r['OPS']), 평균자책: N(r['평균자책']), WHIP: N(r['WHIP']), _o: N(String(r['이닝']).split('.')[0]) * 3 + N(String(r['이닝']).split('.')[1]) }));
-    const t = site.find(r => r['구분'] === '팀'); teamLine = t ? `올 시즌 ${esc(t['경기'])}경기 · ${esc(t['비고'])}` : '';
-    note = '상대팀 올 시즌 기록 기준';
+    const t = site.find(r => r['구분'] === '팀'); const yr = t && String(t['비고'] || '').match(/20\d\d(?:·20\d\d)?년(?= 합산)|20\d\d년(?= 기준)/g); // 비고에 연도를 적어 두면 "올 시즌" 대신 그 연도를 보여 줘요
+    teamLine = t ? `${yr ? '' : '올 시즌 '}${esc(t['경기'])}경기 · ${esc(t['비고'])}` : '';
+    note = `상대팀 ${yr ? yr[yr.length - 1] : '올 시즌'} 기록 기준`;
   }else{
     const o = oppStatsFromBox(opp); if(!o.rows.length) return '';
     rows = o.rows; note = `지난 맞대결 ${o.games}경기 기준`;
