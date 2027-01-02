@@ -800,6 +800,7 @@ const CONFIG = {
   WX_LAT: 37.4955, WX_LON: 127.1180, WX_PLACE: '송파구',   // 날씨 기본 위치 (일정 탭에 위도·경도 열을 넣으면 그 경기만 그 위치)
   DESC: '서울 송파구',
   SOURCE: '모션베이스볼(2026년까지), 유니크플레이(2027년부터)',   // 기록 출처. 유니크플레이 약관(제22조 4항)이 출처를 밝히는 조건이라 지우지 말 것
+  GCAL_ID: '6b2440333cf41cae827ec5096c95f38505d0e2124c440490329f45782d449ec1@group.calendar.google.com',   // 연동 버튼이 구독하는 공개 구글 캘린더 "2027 가락불스" (해가 바뀌면 확인)
   TABS: { members: '팀원', schedule: '일정', lineup: '라인업' },
   REC_TABS: { boxBat: '박스스코어', boxPit: '박스_투수', innings: '이닝스코어', seasonBat: '시즌_타자', seasonPit: '시즌_투수', team: '팀기록', pa: '타석기록' },  // 기록 탭(없어도 괜찮아요)
   VOTE_TAB: 'MVP투표',
@@ -993,7 +994,7 @@ function demoData(){
 }
 
 /* ---------- 상태 ---------- */
-const BUILD = 'v87 · 경기 영상 공유가 막히면 링크로 보내기';
+const BUILD = 'v88 · 캘린더 연동을 팀 구글 캘린더로';
 const ME_KEY = 'team-me-' + CONFIG.SHEET_ID;
 const GUEST_KEY = 'team-guest-' + CONFIG.SHEET_ID; // 용병으로 들어온 사람의 이름 (팀원 이름과 따로 둬요)
 const state = { predDraft:{}, openMvp:new Set(), openFold:new Set(), pending:null, openAttend:new Set(), openGuest:new Set(), guestMe:(()=>{ try{ return localStorage.getItem(GUEST_KEY) || ''; }catch(e){ return ''; } })(), me:(()=>{ try{ return localStorage.getItem(ME_KEY) || ''; }catch(e){ return ''; } })(), offline:false, tab:'schedule', data:{members:[],schedule:[],lineup:[],attend:[],votes:[],preds:[],rec:{}}, openBox:new Set(), luMode:'view', boxSide:{}, build:null, pw:(()=>{ try{ return sessionStorage.getItem('lineup-pw') || ''; }catch(e){ return ''; } })(), more:{up:false,past:false}, recSub:'bat', year:'', recSort:{bat:'',pit:''}, loaded:false, error:null, demo:false, lineupKey:null, query:'', lastLoad:0 };
@@ -2326,14 +2327,16 @@ const placeHtml = g => g['장소'] ? `${esc(g['장소'])}${mapLinks(g)}` : '';
 
 /* ---------- 캘린더 자동 연동 (일정 구독) ---------- */
 // 시트 "일정" 탭을 3시간마다 calendar.ics로 만들어 둬요(GitHub Actions). 한 번 구독하면 새 경기·변경이 자동으로 들어가요.
+// CONFIG.GCAL_ID(공개 구글 캘린더)가 있는 팀은 calendar.ics 대신 그 캘린더를 구독해요. 구글이 파일을 다시 읽기를 기다리지 않아도 돼요.
 const CAL_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function calFeed(){
+  if(CONFIG.GCAL_ID) return `https://calendar.google.com/calendar/ical/${encodeURIComponent(CONFIG.GCAL_ID)}/public/basic.ics`;
   const dir = (location.pathname.split('/').filter(Boolean).pop() || '').replace(/\.html?$/, '');
   return `https://tg2677-crypto.github.io/b/${encodeURIComponent(dir)}/calendar.ics`;
 }
 function calSub(){
   const feed = calFeed(), webcal = feed.replace(/^https:/, 'webcal:');
-  const gUrl = 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(webcal);
+  const gUrl = CONFIG.GCAL_ID ? 'https://calendar.google.com/calendar/u/0?cid=' + encodeURIComponent(btoa(CONFIG.GCAL_ID)) : 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(webcal);
   let box = document.getElementById('calsheet');
   if(!box){
     box = document.createElement('div'); box.id = 'calsheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
